@@ -676,3 +676,174 @@ std::vector<AuditLog> SqliteAuditRepository::findRecent(int limit) {
     }
     return result;
 }
+
+
+// ---------------- SqlitePrescriptionRepository ----------------
+
+std::vector<PrescriptionItem> SqlitePrescriptionRepository::loadItems(int prescriptionId) {
+    SqliteStmt stmt(db.handle(),
+        "SELECT id, prescription_id, product_id, dose_per_intake, intakes_per_day, max_days "
+        "FROM prescription_items WHERE prescription_id = ? ORDER BY id ASC;");
+    stmt.bindInt(1, prescriptionId);
+    std::vector<PrescriptionItem> items;
+    while (stmt.step()) {
+        PrescriptionItem it;
+        it.id = stmt.colInt(0);
+        it.prescriptionId = stmt.colInt(1);
+        it.productId = stmt.colInt(2);
+        it.dosePerIntake = stmt.colInt(3);
+        it.intakesPerDay = stmt.colInt(4);
+        it.maxDays = stmt.colInt(5);
+        items.push_back(it);
+    }
+    return items;
+}
+
+int SqlitePrescriptionRepository::create(Prescription rx) {
+    std::lock_guard<std::recursive_mutex> lock(db.mutex());
+    int createdId = 0;
+    db.runInTransaction([&]() {
+        SqliteStmt stmt(db.handle(),
+            "INSERT INTO prescriptions(customer_id, order_id, doctor_name, notes, file_path, "
+            "consent_given, consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+        stmt.bindInt(1, rx.customerId);
+        stmt.bindInt(2, rx.orderId);
+        stmt.bindText(3, rx.doctorName);
+        stmt.bindText(4, rx.notes);
+        stmt.bindText(5, rx.filePath);
+        stmt.bindInt(6, rx.consentGiven ? 1 : 0);
+        stmt.bindText(7, rx.consentTimestamp);
+        stmt.bindText(8, rx.status);
+        stmt.bindInt(9, rx.reviewerId);
+        stmt.bindText(10, rx.decisionReason);
+        stmt.bindText(11, rx.createdAt);
+        stmt.bindText(12, rx.reviewedAt);
+        stmt.exec();
+        createdId = db.lastInsertRowId();
+
+        for (const auto& it : rx.items) {
+            SqliteStmt itemStmt(db.handle(),
+                "INSERT INTO prescription_items(prescription_id, product_id, dose_per_intake, intakes_per_day, max_days) "
+                "VALUES(?, ?, ?, ?, ?);");
+            itemStmt.bindInt(1, createdId);
+            itemStmt.bindInt(2, it.productId);
+            itemStmt.bindInt(3, it.dosePerIntake);
+            itemStmt.bindInt(4, it.intakesPerDay);
+            itemStmt.bindInt(5, it.maxDays);
+            itemStmt.exec();
+        }
+    });
+    return createdId;
+}
+
+std::optional<Prescription> SqlitePrescriptionRepository::findById(int id) {
+    std::lock_guard<std::recursive_mutex> lock(db.mutex());
+    SqliteStmt stmt(db.handle(),
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
+        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "FROM prescriptions WHERE id = ?;");
+    stmt.bindInt(1, id);
+    if (!stmt.step()) return std::nullopt;
+    Prescription rx;
+    rx.id = stmt.colInt(0);
+    rx.customerId = stmt.colInt(1);
+    rx.orderId = stmt.colInt(2);
+    rx.doctorName = stmt.colText(3);
+    rx.notes = stmt.colText(4);
+    rx.filePath = stmt.colText(5);
+    rx.consentGiven = stmt.colInt(6) != 0;
+    rx.consentTimestamp = stmt.colText(7);
+    rx.status = stmt.colText(8);
+    rx.reviewerId = stmt.colInt(9);
+    rx.decisionReason = stmt.colText(10);
+    rx.createdAt = stmt.colText(11);
+    rx.reviewedAt = stmt.colText(12);
+    rx.items = loadItems(rx.id);
+    return rx;
+}
+
+std::vector<Prescription> SqlitePrescriptionRepository::findByCustomer(int customerId) {
+    std::lock_guard<std::recursive_mutex> lock(db.mutex());
+    SqliteStmt stmt(db.handle(),
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
+        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "FROM prescriptions WHERE customer_id = ? ORDER BY id DESC;");
+    stmt.bindInt(1, customerId);
+    std::vector<Prescription> result;
+    while (stmt.step()) {
+        Prescription rx;
+        rx.id = stmt.colInt(0);
+        rx.customerId = stmt.colInt(1);
+        rx.orderId = stmt.colInt(2);
+        rx.doctorName = stmt.colText(3);
+        rx.notes = stmt.colText(4);
+        rx.filePath = stmt.colText(5);
+        rx.consentGiven = stmt.colInt(6) != 0;
+        rx.consentTimestamp = stmt.colText(7);
+        rx.status = stmt.colText(8);
+        rx.reviewerId = stmt.colInt(9);
+        rx.decisionReason = stmt.colText(10);
+        rx.createdAt = stmt.colText(11);
+        rx.reviewedAt = stmt.colText(12);
+        result.push_back(std::move(rx));
+    }
+    for (auto& rx : result) {
+        rx.items = loadItems(rx.id);
+    }
+    return result;
+}
+
+std::vector<Prescription> SqlitePrescriptionRepository::findAll(const std::string& statusFilter) {
+    std::lock_guard<std::recursive_mutex> lock(db.mutex());
+    std::string sql =
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
+        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "FROM prescriptions ";
+    if (!statusFilter.empty()) {
+        sql += "WHERE status = ? ";
+    }
+    sql += "ORDER BY id DESC;";
+
+    SqliteStmt stmt(db.handle(), sql);
+    if (!statusFilter.empty()) {
+        stmt.bindText(1, statusFilter);
+    }
+    std::vector<Prescription> result;
+    while (stmt.step()) {
+        Prescription rx;
+        rx.id = stmt.colInt(0);
+        rx.customerId = stmt.colInt(1);
+        rx.orderId = stmt.colInt(2);
+        rx.doctorName = stmt.colText(3);
+        rx.notes = stmt.colText(4);
+        rx.filePath = stmt.colText(5);
+        rx.consentGiven = stmt.colInt(6) != 0;
+        rx.consentTimestamp = stmt.colText(7);
+        rx.status = stmt.colText(8);
+        rx.reviewerId = stmt.colInt(9);
+        rx.decisionReason = stmt.colText(10);
+        rx.createdAt = stmt.colText(11);
+        rx.reviewedAt = stmt.colText(12);
+        result.push_back(std::move(rx));
+    }
+    for (auto& rx : result) {
+        rx.items = loadItems(rx.id);
+    }
+    return result;
+}
+
+bool SqlitePrescriptionRepository::updateReview(int id, const std::string& status, int reviewerId,
+                                                const std::string& reason, const std::string& reviewedAt) {
+    std::lock_guard<std::recursive_mutex> lock(db.mutex());
+    SqliteStmt stmt(db.handle(),
+        "UPDATE prescriptions SET status = ?, reviewer_id = ?, decision_reason = ?, reviewed_at = ? "
+        "WHERE id = ?;");
+    stmt.bindText(1, status);
+    stmt.bindInt(2, reviewerId);
+    stmt.bindText(3, reason);
+    stmt.bindText(4, reviewedAt);
+    stmt.bindInt(5, id);
+    stmt.exec();
+    return db.changes() > 0;
+}

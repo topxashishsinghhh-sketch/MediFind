@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { orderApi, productApi, staffApi } from '../services/api';
-import type { AuditLog, InventoryAlert, Order, Product, StaffStats } from '../services/api';
+import { orderApi, prescriptionApi, productApi, staffApi } from '../services/api';
+import type { AuditLog, InventoryAlert, Order, Prescription, Product, StaffStats } from '../services/api';
 import { AlertTriangleIcon } from '../components/Icons';
 
 export default function Dashboard() {
@@ -14,6 +14,7 @@ export default function Dashboard() {
   const [expiryAlerts, setExpiryAlerts] = useState<InventoryAlert[]>([]);
   const [lowStockAlerts, setLowStockAlerts] = useState<InventoryAlert[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,17 +41,19 @@ export default function Dashboard() {
   });
 
   const loadAll = useCallback(async () => {
-    const [stRes, expRes, lowRes, ordRes, prodRes] = await Promise.all([
+    const [stRes, expRes, lowRes, ordRes, prodRes, rxRes] = await Promise.all([
       staffApi.stats(),
       staffApi.expiryAlerts(90),
       staffApi.lowStockAlerts(10),
       orderApi.list(),
       productApi.list(),
+      prescriptionApi.list(),
     ]);
     if (stRes.data) setStats(stRes.data);
     if (expRes.data) setExpiryAlerts(expRes.data);
     if (lowRes.data) setLowStockAlerts(lowRes.data);
     if (ordRes.data) setOrders(ordRes.data);
+    if (rxRes.data) setPrescriptions(rxRes.data);
     if (prodRes.data) {
       setProducts(prodRes.data);
       if (prodRes.data.length > 0) {
@@ -82,6 +85,21 @@ export default function Dashboard() {
     if (res.error) setError(res.error);
     else {
       setMessage(`Order #${orderId} updated to ${action}.`);
+      loadAll();
+    }
+  };
+
+  const reviewRx = async (rxId: number, status: 'approved' | 'rejected') => {
+    setError(null);
+    setMessage(null);
+    const res = await prescriptionApi.review(
+      rxId,
+      status,
+      status === 'approved' ? 'Pharmacist verified schedule' : 'Clarification required'
+    );
+    if (res.error) setError(res.error);
+    else {
+      setMessage(`Prescription #${rxId} ${status}.`);
       loadAll();
     }
   };
@@ -297,6 +315,61 @@ export default function Dashboard() {
                         >
                           Mark Delivered
                         </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Prescription Verification Queue */}
+      <div className="bg-white rounded-xl border border-navy-200 overflow-hidden">
+        <div className="px-5 py-4 border-b border-navy-100 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-navy">Pharmacist Prescription Verification Queue</h2>
+          <span className="text-xs font-mono text-navy-500">{prescriptions.length} total</span>
+        </div>
+        {prescriptions.length === 0 ? (
+          <div className="p-6 text-xs text-navy-500">No prescriptions submitted.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-soft-grey text-navy-500 font-mono uppercase">
+                <tr>
+                  <th className="px-4 py-2.5">Rx</th>
+                  <th className="px-4 py-2.5">Patient</th>
+                  <th className="px-4 py-2.5">Doctor</th>
+                  <th className="px-4 py-2.5">Consent</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-navy-100">
+                {prescriptions.map((rx) => (
+                  <tr key={rx.id} className="hover:bg-soft-grey/60">
+                    <td className="px-4 py-2.5 font-mono font-semibold text-navy">#{rx.id}</td>
+                    <td className="px-4 py-2.5 text-navy-600">User #{rx.customerId}</td>
+                    <td className="px-4 py-2.5 text-navy-700">{rx.doctorName}</td>
+                    <td className="px-4 py-2.5 font-mono text-emerald-700">{rx.consentGiven ? 'Yes' : 'No'}</td>
+                    <td className="px-4 py-2.5 capitalize font-medium text-navy">{rx.status}</td>
+                    <td className="px-4 py-2.5 space-x-2">
+                      {rx.status === 'pending' && (
+                        <>
+                          <button
+                            onClick={() => reviewRx(rx.id, 'approved')}
+                            className="px-2.5 py-1 rounded bg-teal text-white font-medium hover:bg-teal-900 cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => reviewRx(rx.id, 'rejected')}
+                            className="px-2.5 py-1 rounded border border-rose-200 text-rose-700 font-medium hover:bg-rose-50 cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>

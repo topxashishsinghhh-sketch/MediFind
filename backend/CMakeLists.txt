@@ -73,6 +73,7 @@ set(CORE_SOURCES
     src/services/inventory_service.cpp
     src/services/expiry_service.cpp
     src/services/order_service.cpp
+    src/services/prescription_service.cpp
     src/dsa/hash_table.cpp
     src/dsa/bst.cpp
     src/dsa/min_heap.cpp
@@ -89,6 +90,7 @@ add_executable(medifind-server
     src/controllers/auth_controller.cpp
     src/controllers/product_controller.cpp
     src/controllers/order_controller.cpp
+    src/controllers/prescription_controller.cpp
 )
 target_link_libraries(medifind-server PRIVATE medifind-core)
 if(WIN32)

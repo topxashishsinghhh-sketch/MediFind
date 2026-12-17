@@ -118,3 +118,19 @@ public:
     int log(const AuditLog& entry) override;
     std::vector<AuditLog> findRecent(int limit = 50) override;
 };
+
+class SqlitePrescriptionRepository : public IPrescriptionRepository {
+private:
+    SqliteDatabase& db;
+    std::vector<PrescriptionItem> loadItems(int prescriptionId);
+
+public:
+    explicit SqlitePrescriptionRepository(SqliteDatabase& database) : db(database) {}
+
+    int create(Prescription rx) override;
+    std::optional<Prescription> findById(int id) override;
+    std::vector<Prescription> findByCustomer(int customerId) override;
+    std::vector<Prescription> findAll(const std::string& statusFilter = "") override;
+    bool updateReview(int id, const std::string& status, int reviewerId,
+                      const std::string& reason, const std::string& reviewedAt) override;
+};

@@ -41,16 +41,62 @@ struct Address {
     }
 };
 
+struct PrescriptionItem {
+    int id = 0;
+    int prescriptionId = 0;
+    int productId = 0;
+    int dosePerIntake = 1;
+    int intakesPerDay = 1;
+    int maxDays = 7;
+
+    json toJson() const {
+        return json{
+            {"id", id},
+            {"prescriptionId", prescriptionId},
+            {"productId", productId},
+            {"dosePerIntake", dosePerIntake},
+            {"intakesPerDay", intakesPerDay},
+            {"maxDays", maxDays}
+        };
+    }
+};
+
 struct Prescription {
     int id = 0;
     int customerId = 0;
     int orderId = 0;
+    std::string doctorName;
+    std::string notes;
     std::string filePath;
-    std::string status;          // pending, approved, rejected, clarification_required
-    std::string reviewerId;
+    bool consentGiven = false;
+    std::string consentTimestamp;
+    std::string status = "pending"; // pending, approved, rejected
+    int reviewerId = 0;
     std::string decisionReason;
     std::string createdAt;
     std::string reviewedAt;
+    std::vector<PrescriptionItem> items;
+
+    json toJson() const {
+        json arr = json::array();
+        for (const auto& it : items) arr.push_back(it.toJson());
+        return json{
+            {"id", id},
+            {"customerId", customerId},
+            {"orderId", orderId},
+            {"doctorName", doctorName},
+            {"notes", notes},
+            {"filePath", filePath},
+            {"consentGiven", consentGiven},
+            {"consentTimestamp", consentTimestamp},
+            {"status", status},
+            {"reviewerId", reviewerId},
+            {"decisionReason", decisionReason},
+            {"createdAt", createdAt},
+            {"reviewedAt", reviewedAt},
+            {"items", arr}
+        };
+    }
 };
 
 struct Supplier {

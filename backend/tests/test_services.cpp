@@ -4,6 +4,7 @@
 #include "inventory_service.h"
 #include "expiry_service.h"
 #include "order_service.h"
+#include "prescription_service.h"
 #include "repositories/sqlite_database.h"
 #include "repositories/sqlite_repositories.h"
 
@@ -210,4 +211,75 @@ TEST(ExpiryServiceMinHeapAlerts) {
 
     auto expAlerts = expiryService.getExpiryAlerts(30);
     ASSERT_EQ(1u, expAlerts.size());
+}
+
+
+TEST(PrescriptionConsentAndSupplyCalculation) {
+    SqliteDatabase db(":memory:");
+    SqliteUserRepository userRepo(db);
+    SqliteProductRepository prodRepo(db);
+    SqliteBatchRepository batchRepo(db);
+    SqlitePrescriptionRepository rxRepo(db);
+    SqliteAuditRepository auditRepo(db);
+    InventoryService inventory(prodRepo, batchRepo);
+    PrescriptionService rxService(rxRepo, prodRepo, inventory, &auditRepo);
+
+    User cust;
+    cust.email = "patient@demo.com"; cust.passwordHash = "h"; cust.role = UserRole::Customer;
+    cust.fullName = "Patient"; cust.createdAt = "2026-01-01T00:00:00Z";
+    int cid = userRepo.create(cust);
+
+    User emp;
+    emp.email = "pharm@demo.com"; emp.passwordHash = "h"; emp.role = UserRole::Employee;
+    emp.fullName = "Pharmacist"; emp.createdAt = "2026-01-01T00:00:00Z";
+    int eid = userRepo.create(emp);
+
+    Product p1;
+    p1.name = "Amoxicillin 250mg"; p1.brand = "PharmaCo"; p1.category = ProductCategory::Medicine;
+    p1.manufacturer = "Labs"; p1.prescriptionRequired = true; p1.createdAt = "2026-01-01T00:00:00Z";
+    int pid1 = prodRepo.create(p1);
+
+    Product p2;
+    p2.name = "OtherMed 10mg"; p2.brand = "Other"; p2.category = ProductCategory::Medicine;
+    p2.manufacturer = "Labs"; p2.prescriptionRequired = true; p2.createdAt = "2026-01-01T00:00:00Z";
+    int pid2 = prodRepo.create(p2);
+
+    Batch b1;
+    b1.productId = pid1; b1.manufacturingDate = "2025-01-01"; b1.expiryDate = "2027-12-01";
+    b1.purchasePrice = 5.0; b1.sellingPrice = 10.0; b1.physicalQuantity = 50;
+    batchRepo.create(b1);
+
+    PrescriptionItem item;
+    item.productId = pid1;
+    item.dosePerIntake = 1;
+    item.intakesPerDay = 3;
+    item.maxDays = 7;
+
+    // 1. Submitting without explicit consent must fail
+    std::string err;
+    ASSERT_EQ(-1, rxService.submitPrescription(cid, "Dr. Smith", "Notes", "rx.pdf", false, {item}, err));
+
+    // 2. Submitting with consent succeeds (pending)
+    int rxId = rxService.submitPrescription(cid, "Dr. Smith", "Notes", "rx.pdf", true, {item}, err);
+    ASSERT_TRUE(rxId > 0);
+
+    // 3. Cannot calculate before pharmacist approval
+    ASSERT_FALSE(rxService.calculateSupply(rxId, cid, pid1, 2).success);
+
+    // 4. Approve prescription
+    ASSERT_TRUE(rxService.reviewPrescription(rxId, true, eid, "Verified"));
+
+    // 5. Calculate 1-day (3), 2-day (6), and 7-day (21) supply
+    auto r1 = rxService.calculateSupply(rxId, cid, pid1, 1);
+    ASSERT_TRUE(r1.success);
+    ASSERT_EQ(3, r1.unitsNeeded);
+    ASSERT_TRUE(r1.canFulfill);
+
+    auto r7 = rxService.calculateSupply(rxId, cid, pid1, 7);
+    ASSERT_TRUE(r7.success);
+    ASSERT_EQ(21, r7.unitsNeeded);
+
+    // 6. Reject exceeding maxDays (8 > 7) and reject unprescribed product (pid2)
+    ASSERT_FALSE(rxService.calculateSupply(rxId, cid, pid1, 8).success);
+    ASSERT_FALSE(rxService.calculateSupply(rxId, cid, pid2, 1).success);
 }

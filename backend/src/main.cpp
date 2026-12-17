@@ -15,6 +15,7 @@
 #include "inventory_service.h"
 #include "expiry_service.h"
 #include "order_service.h"
+#include "prescription_service.h"
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -28,6 +29,7 @@ void setupProductRoutes(MediFindApp& app, ProductService& productService,
 void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
                       ProductService& productService, InventoryService& inventoryService,
                       ExpiryService& expiryService);
+void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService);
 
 static void seedSampleData(ProductService& productService, BatchService& batchService) {
     // Medicines
@@ -120,6 +122,7 @@ int main() {
     SqliteOrderItemRepository itemRepo(db);
     SqliteAddressRepository addressRepo(db);
     SqliteAuditRepository auditRepo(db);
+    SqlitePrescriptionRepository rxRepo(db);
 
     // Services
     AuthService authService(userRepo, &sessionRepo);
@@ -131,6 +134,7 @@ int main() {
     ExpiryService expiryService(productRepo, batchRepo);
     OrderService orderService(orderRepo, itemRepo, batchRepo, productRepo,
                               inventoryService, &db, &auditRepo);
+    PrescriptionService rxService(rxRepo, productRepo, inventoryService, &auditRepo);
 
     // Seed default demo accounts
     if (!userRepo.emailExists("admin@medifind.demo")) {
@@ -160,6 +164,31 @@ int main() {
 
     if (productRepo.findAll().empty()) {
         seedSampleData(productService, batchService);
+    }
+
+    // Seed a demo approved prescription for customer@medifind.demo if none exists
+    if (auto custOpt = userRepo.findByEmail("customer@medifind.demo")) {
+        if (rxRepo.findByCustomer(custOpt->id()).empty()) {
+            std::string rxErr;
+            PrescriptionItem item;
+            item.productId = 2; // Amoxicillin 250mg
+            item.dosePerIntake = 1;
+            item.intakesPerDay = 3;
+            item.maxDays = 7;
+            int rxId = rxService.submitPrescription(
+                custOpt->id(),
+                "Dr. Elena Vance, MD",
+                "Take 1 capsule every 8 hours after meals for up to 7 days.",
+                "rx_demo_amoxicillin.pdf",
+                true,
+                {item},
+                rxErr);
+            if (rxId > 0) {
+                if (auto empOpt = userRepo.findByEmail("employee@medifind.demo")) {
+                    rxService.reviewPrescription(rxId, true, empOpt->id(), "Verified dosage schedule");
+                }
+            }
+        }
     }
 
     MediFindApp app;
@@ -195,6 +224,7 @@ int main() {
     setupProductRoutes(app, productService, medicineService, batchService,
                        inventoryService, expiryService, auditRepo);
     setupOrderRoutes(app, orderService, productService, inventoryService, expiryService);
+    setupPrescriptionRoutes(app, rxService);
 
     uint16_t port = 8080;
     if (const char* envPort = std::getenv("PORT")) {

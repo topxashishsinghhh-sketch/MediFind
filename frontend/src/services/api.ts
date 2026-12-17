@@ -113,6 +113,45 @@ export interface AuditLog {
   createdAt: string;
 }
 
+export interface PrescriptionItem {
+  id: number;
+  prescriptionId: number;
+  productId: number;
+  dosePerIntake: number;
+  intakesPerDay: number;
+  maxDays: number;
+}
+
+export interface Prescription {
+  id: number;
+  customerId: number;
+  orderId: number;
+  doctorName: string;
+  notes: string;
+  filePath: string;
+  consentGiven: boolean;
+  consentTimestamp: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewerId: number;
+  decisionReason: string;
+  createdAt: string;
+  reviewedAt: string;
+  items: PrescriptionItem[];
+}
+
+export interface SupplyCalculation {
+  prescriptionId: number;
+  productId: number;
+  productName: string;
+  days: number;
+  dosePerIntake: number;
+  intakesPerDay: number;
+  maxDays: number;
+  unitsNeeded: number;
+  availableStock: number;
+  canFulfill: boolean;
+}
+
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
@@ -259,4 +298,24 @@ export const staffApi = {
     const res = await api.get<{ logs: AuditLog[] }>('/audit-logs');
     return res.data ? { data: res.data.logs } : { error: res.error };
   },
+};
+
+
+export const prescriptionApi = {
+  list: async (status?: string): Promise<ApiResponse<Prescription[]>> => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await api.get<{ prescriptions: Prescription[] }>(`/prescriptions${qs}`);
+    return res.data ? { data: res.data.prescriptions } : { error: res.error };
+  },
+  submit: (data: {
+    doctorName: string;
+    notes: string;
+    filePath: string;
+    consentGiven: boolean;
+    items: { productId: number; dosePerIntake: number; intakesPerDay: number; maxDays: number }[];
+  }) => api.post<{ id: number; prescription: Prescription; message: string }>('/prescriptions', data),
+  review: (id: number, status: 'approved' | 'rejected', decisionReason: string) =>
+    api.post<{ message: string }>(`/prescriptions/${id}/review`, { status, decisionReason }),
+  calculateSupply: (id: number, productId: number, days: number) =>
+    api.post<SupplyCalculation>(`/prescriptions/${id}/calculate-supply`, { productId, days }),
 };

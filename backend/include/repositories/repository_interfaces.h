@@ -97,3 +97,14 @@ public:
     virtual int log(const AuditLog& entry) = 0;
     virtual std::vector<AuditLog> findRecent(int limit = 50) = 0;
 };
+
+class IPrescriptionRepository {
+public:
+    virtual ~IPrescriptionRepository() = default;
+    virtual int create(Prescription rx) = 0;
+    virtual std::optional<Prescription> findById(int id) = 0;
+    virtual std::vector<Prescription> findByCustomer(int customerId) = 0;
+    virtual std::vector<Prescription> findAll(const std::string& statusFilter = "") = 0;
+    virtual bool updateReview(int id, const std::string& status, int reviewerId,
+                              const std::string& reason, const std::string& reviewedAt) = 0;
+};

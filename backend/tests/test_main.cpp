@@ -39,6 +39,7 @@ void InventoryServiceFEFOAllocation();
 void InventoryServiceInsufficientStock();
 void OrderServiceTransactionalFlowAndRollback();
 void ExpiryServiceMinHeapAlerts();
+void PrescriptionConsentAndSupplyCalculation();
 
 int main() {
     std::cout << "MediFind Backend Test Suite" << std::endl;
@@ -83,6 +84,7 @@ int main() {
     RUN_TEST(InventoryServiceInsufficientStock);
     RUN_TEST(OrderServiceTransactionalFlowAndRollback);
     RUN_TEST(ExpiryServiceMinHeapAlerts);
+    RUN_TEST(PrescriptionConsentAndSupplyCalculation);
 
     test::printSummary();
     return test::tests_failed == 0 ? 0 : 1;

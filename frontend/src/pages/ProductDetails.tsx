@@ -4,6 +4,7 @@ import { productApi } from '../services/api';
 import type { ProductWithBatches, Batch } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
+import ProductViewer3D from '../components/ProductViewer3D';
 import { ShieldCheckIcon } from '../components/Icons';
 
 export default function ProductDetails() {
@@ -14,6 +15,7 @@ export default function ProductDetails() {
   const [error, setError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const { addItem } = useCart();
 
   useEffect(() => {
@@ -84,8 +86,37 @@ export default function ProductDetails() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-xl border border-navy-200 p-5">
-            <ProductArtwork product={product} size="lg" />
+          <div className="bg-white rounded-xl border border-navy-200 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono uppercase tracking-wider text-navy-500">
+                Product Inspection
+              </span>
+              <div className="inline-flex rounded-lg bg-soft-grey border border-navy-200 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    viewMode === '3d' ? 'bg-navy text-white' : 'text-navy-600 hover:text-navy'
+                  }`}
+                >
+                  3D View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('2d')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    viewMode === '2d' ? 'bg-navy text-white' : 'text-navy-600 hover:text-navy'
+                  }`}
+                >
+                  2D Card
+                </button>
+              </div>
+            </div>
+            {viewMode === '3d' ? (
+              <ProductViewer3D product={product} />
+            ) : (
+              <ProductArtwork product={product} size="lg" />
+            )}
           </div>
 
           <div className="bg-white rounded-xl border border-navy-200 p-4 flex items-start gap-3">

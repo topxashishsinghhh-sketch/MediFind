@@ -180,6 +180,34 @@ void SqliteDatabase::initSchema() {
             details TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS prescriptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            order_id INTEGER NOT NULL DEFAULT 0,
+            doctor_name TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            file_path TEXT NOT NULL DEFAULT '',
+            consent_given INTEGER NOT NULL CHECK(consent_given IN (0, 1)),
+            consent_timestamp TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL CHECK(status IN ('pending', 'approved', 'rejected')),
+            reviewer_id INTEGER NOT NULL DEFAULT 0,
+            decision_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL DEFAULT ''
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_prescriptions_customer ON prescriptions(customer_id);
+
+        CREATE TABLE IF NOT EXISTS prescription_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            prescription_id INTEGER NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+            product_id INTEGER NOT NULL REFERENCES products(id),
+            dose_per_intake INTEGER NOT NULL CHECK(dose_per_intake > 0),
+            intakes_per_day INTEGER NOT NULL CHECK(intakes_per_day > 0),
+            max_days INTEGER NOT NULL CHECK(max_days > 0),
+            UNIQUE(prescription_id, product_id)
+        );
     )SQL");
 }
 

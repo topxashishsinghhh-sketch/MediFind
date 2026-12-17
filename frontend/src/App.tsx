@@ -13,6 +13,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import OrderConfirmation from './pages/OrderConfirmation';
 import Orders from './pages/Orders';
+import Prescriptions from './pages/Prescriptions';
 import Dashboard from './pages/Dashboard';
 
 function App() {
@@ -34,6 +35,7 @@ function App() {
                 <Route path="/checkout" element={<Checkout />} />
                 <Route path="/order-confirmation/:id" element={<OrderConfirmation />} />
                 <Route path="/orders" element={<Orders />} />
+                <Route path="/prescriptions" element={<Prescriptions />} />
                 <Route path="/operations" element={<Dashboard />} />
               </Routes>
             </main>

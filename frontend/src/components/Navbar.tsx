@@ -58,9 +58,14 @@ export default function Navbar() {
               Healthcare
             </NavLink>
             {isAuthenticated && (
-              <NavLink to="/orders" className={navLinkClass}>
-                My Orders
-              </NavLink>
+              <>
+                <NavLink to="/orders" className={navLinkClass}>
+                  My Orders
+                </NavLink>
+                <NavLink to="/prescriptions" className={navLinkClass}>
+                  Prescriptions
+                </NavLink>
+              </>
             )}
             {isAuthenticated && (user?.role === 'employee' || user?.role === 'admin') && (
               <NavLink to="/operations" className={navLinkClass}>
