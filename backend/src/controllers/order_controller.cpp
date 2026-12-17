@@ -1,259 +1,234 @@
-#include "crow.h"
+#include "app_types.h"
 #include "order_service.h"
-#include "repositories/order_repository.h"
-#include "repositories/product_repository.h"
 #include "inventory_service.h"
-#include <string>
+#include "product_service.h"
+#include "expiry_service.h"
 #include <vector>
-#include <nlohmann/json.hpp>
 
-using json = nlohmann::json;
+void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
+                      ProductService& productService, InventoryService& inventoryService,
+                      ExpiryService& expiryService) {
 
-// Crow's request body sometimes loses JSON quotes (e.g. {customerId:1,items:[{productId:1,quantity:2}]}).
-static std::string extractBodyField(const std::string& body, const std::string& key) {
-    std::string quotedKey = "\"" + key + "\":\"";
-    size_t pos = body.find(quotedKey);
-    if (pos != std::string::npos) {
-        size_t start = pos + quotedKey.size();
-        size_t end = body.find("\"", start);
-        if (end != std::string::npos) return body.substr(start, end - start);
-    }
-    std::string plainKey = key + ":";
-    pos = body.find(plainKey);
-    if (pos != std::string::npos) {
-        size_t start = pos + plainKey.size();
-        size_t end = body.find(",", start);
-        if (end == std::string::npos) end = body.find("}", start);
-        if (end != std::string::npos) {
-            std::string val = body.substr(start, end - start);
-            size_t first = val.find_first_not_of(" \t");
-            size_t last = val.find_last_not_of(" \t");
-            if (first != std::string::npos && last != std::string::npos)
-                return val.substr(first, last - first + 1);
-        }
-    }
-    return "";
-}
-
-static int extractBodyInt(const std::string& body, const std::string& key, int defaultVal = 0) {
-    std::string val = extractBodyField(body, key);
-    if (val.empty()) return defaultVal;
-    try { return std::stoi(val); } catch (...) { return defaultVal; }
-}
-
-static std::string extractBodyString(const std::string& body, const std::string& key) {
-    return extractBodyField(body, key);
-}
-
-// Parse items array from Crow body: items:[{productId:1,quantity:2},{productId:3,quantity:1}]
-static std::vector<std::pair<int, int>> extractBodyItems(const std::string& body) {
-    std::vector<std::pair<int, int>> items;
-    std::string key = "items:[";
-    size_t pos = body.find(key);
-    if (pos == std::string::npos) return items;
-    size_t start = pos + key.size();
-    size_t end = body.find("]", start);
-    if (end == std::string::npos) return items;
-    std::string itemsStr = body.substr(start, end - start);
-
-    // Find each {productId:X,quantity:Y} block
-    size_t i = 0;
-    while (i < itemsStr.size()) {
-        size_t ob = itemsStr.find("{", i);
-        if (ob == std::string::npos) break;
-        size_t cb = itemsStr.find("}", ob);
-        if (cb == std::string::npos) break;
-        std::string itemStr = itemsStr.substr(ob + 1, cb - ob - 1);
-
-        int productId = 0, quantity = 0;
-        size_t pidPos = itemStr.find("productId:");
-        if (pidPos != std::string::npos) {
-            size_t valStart = pidPos + 10;
-            size_t valEnd = itemStr.find(",", valStart);
-            if (valEnd == std::string::npos) valEnd = itemStr.size();
-            std::string pidStr = itemStr.substr(valStart, valEnd - valStart);
-            size_t first = pidStr.find_first_not_of(" \t");
-            size_t last = pidStr.find_last_not_of(" \t");
-            if (first != std::string::npos && last != std::string::npos) {
-                try { productId = std::stoi(pidStr.substr(first, last - first + 1)); } catch (...) {}
-            }
-        }
-        size_t qtyPos = itemStr.find("quantity:");
-        if (qtyPos != std::string::npos) {
-            size_t valStart = qtyPos + 9;
-            size_t valEnd = itemStr.find(",", valStart);
-            if (valEnd == std::string::npos) valEnd = itemStr.size();
-            std::string qtyStr = itemStr.substr(valStart, valEnd - valStart);
-            size_t first = qtyStr.find_first_not_of(" \t");
-            size_t last = qtyStr.find_last_not_of(" \t");
-            if (first != std::string::npos && last != std::string::npos) {
-                try { quantity = std::stoi(qtyStr.substr(first, last - first + 1)); } catch (...) {}
-            }
-        }
-
-        if (productId > 0 && quantity > 0) {
-            items.push_back({productId, quantity});
-        }
-        i = cb + 1;
-    }
-    return items;
-}
-
-void setupOrderRoutes(crow::SimpleApp& app, OrderService& orderService) {
-    // GET /api/orders - list orders (optional ?customerId=N)
+    // GET /api/orders (Authenticated: customers see own orders; staff/admin see all or ?customerId=N)
     CROW_ROUTE(app, "/api/orders").methods(crow::HTTPMethod::Get)(
         [&](const crow::request& req) {
-            // Parse query params manually
-            int customerId = -1;
-            auto url = req.url;
-            size_t qPos = url.find("?");
-            if (qPos != std::string::npos) {
-                std::string qs = url.substr(qPos + 1);
-                size_t cidPos = qs.find("customerId=");
-                if (cidPos != std::string::npos) {
-                    size_t valStart = cidPos + 11;
-                    size_t valEnd = qs.find("&", valStart);
-                    if (valEnd == std::string::npos) valEnd = qs.size();
-                    std::string cidStr = qs.substr(valStart, valEnd - valStart);
-                    try { customerId = std::stoi(cidStr); } catch (...) {}
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
+
+            const User& caller = ctx.auth->user;
+            int filterCustomerId = caller.id();
+            if (caller.role == UserRole::Employee || caller.role == UserRole::Admin) {
+                filterCustomerId = -1;
+                if (auto cid = req.url_params.get("customerId")) {
+                    try { filterCustomerId = std::stoi(cid); } catch (...) {}
                 }
             }
 
-            auto orders = orderService.listOrders(customerId);
+            auto orders = orderService.listOrders(filterCustomerId);
             json arr = json::array();
-            for (auto& o : orders) {
-                arr.push_back(o.toJson());
-            }
-            json body;
-            body["orders"] = arr;
-            return crow::response(200, body.dump());
+            for (const auto& o : orders) arr.push_back(o.toJson());
+            return jsonResponse(200, json{{"orders", arr}});
         }
     );
 
-    // GET /api/orders/<int>
+    // GET /api/orders/<int> (Authenticated: owner or staff/admin)
     CROW_ROUTE(app, "/api/orders/<int>").methods(crow::HTTPMethod::Get)(
-        [&](int orderId) {
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
+
             auto opt = orderService.getOrder(orderId);
             if (!opt.has_value()) {
-                json body; body["error"] = "Order not found";
-                return crow::response(404, body.dump());
+                return errorResponse(404, "Order not found");
             }
-            return crow::response(200, opt.value().toJson().dump());
+            const User& caller = ctx.auth->user;
+            if (opt->customerId != caller.id() &&
+                caller.role != UserRole::Employee &&
+                caller.role != UserRole::Admin) {
+                return errorResponse(403, "Access denied");
+            }
+            return jsonResponse(200, opt.value().toJson());
         }
     );
 
-    // POST /api/orders - create order
+    // POST /api/orders (Authenticated: binds order to authenticated user ID)
     CROW_ROUTE(app, "/api/orders").methods(crow::HTTPMethod::Post)(
         [&](const crow::request& req) {
-            int customerId = extractBodyInt(req.body, "customerId", 0);
-            std::string deliveryAddress = extractBodyString(req.body, "deliveryAddress");
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
 
-            if (customerId <= 0) {
-                json body; body["error"] = "Invalid customerId";
-                return crow::response(400, body.dump());
-            }
+            json payload;
+            if (!parseJsonBody(req, payload, errRes)) return errRes;
+
+            std::string deliveryAddress = payload.value("deliveryAddress", "");
             if (deliveryAddress.empty()) {
-                json body; body["error"] = "Delivery address is required";
-                return crow::response(400, body.dump());
+                return errorResponse(400, "Delivery address is required");
             }
-
-            auto items = extractBodyItems(req.body);
-            if (items.empty()) {
-                json body; body["error"] = "No items in order";
-                return crow::response(400, body.dump());
+            if (!payload.contains("items") || !payload["items"].is_array() || payload["items"].empty()) {
+                return errorResponse(400, "No items in order");
             }
 
             std::vector<CartItemRequest> cartItems;
-            for (auto& [pid, qty] : items) {
+            for (const auto& item : payload["items"]) {
+                if (!item.is_object()) return errorResponse(400, "Invalid item format");
+                int pid = item.value("productId", 0);
+                int qty = item.value("quantity", 0);
+                if (pid <= 0 || qty <= 0) return errorResponse(400, "Invalid item productId or quantity");
                 cartItems.push_back({pid, qty});
             }
 
-            int orderId = orderService.createOrder(customerId, cartItems, deliveryAddress);
-            if (orderId == -1) {
-                json body; body["error"] = "No items in order";
-                return crow::response(400, body.dump());
-            }
-            if (orderId == -2) {
-                json body; body["error"] = "Delivery address is required";
-                return crow::response(400, body.dump());
-            }
-            if (orderId == -3) {
-                json body; body["error"] = "Invalid item data";
-                return crow::response(400, body.dump());
-            }
-            if (orderId == -4) {
-                json body; body["error"] = "Product not found";
-                return crow::response(404, body.dump());
-            }
-            if (orderId == -5) {
-                json body; body["error"] = "Insufficient stock";
-                return crow::response(400, body.dump());
-            }
+            int orderId = orderService.createOrder(ctx.auth->user.id(), cartItems, deliveryAddress);
+            if (orderId == -1) return errorResponse(400, "No items in order");
+            if (orderId == -2) return errorResponse(400, "Delivery address is required");
+            if (orderId == -3) return errorResponse(400, "Invalid item data");
+            if (orderId == -4) return errorResponse(404, "Product not found");
+            if (orderId == -5) return errorResponse(400, "Insufficient stock");
 
-            json body;
-            body["id"] = orderId;
-            body["message"] = "Order created successfully";
-            return crow::response(201, body.dump());
+            auto created = orderService.getOrder(orderId);
+            return jsonResponse(201, json{
+                {"id", orderId},
+                {"order", created.has_value() ? created->toJson() : json{}},
+                {"message", "Order created successfully"}
+            });
         }
     );
 
-    // POST /api/orders/<int>/cancel
+    // POST /api/orders/<int>/cancel (Owner or Staff/Admin)
     CROW_ROUTE(app, "/api/orders/<int>/cancel").methods(crow::HTTPMethod::Post)(
-        [&](int orderId) {
-            if (orderService.cancelOrder(orderId)) {
-                json body; body["message"] = "Order cancelled";
-                return crow::response(200, body.dump());
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
+
+            auto opt = orderService.getOrder(orderId);
+            if (!opt.has_value()) return errorResponse(404, "Order not found");
+            const User& caller = ctx.auth->user;
+            if (opt->customerId != caller.id() &&
+                caller.role != UserRole::Employee &&
+                caller.role != UserRole::Admin) {
+                return errorResponse(403, "Access denied");
             }
-            json body; body["error"] = "Cannot cancel order";
-            return crow::response(400, body.dump());
+
+            if (orderService.cancelOrder(orderId, caller.id())) {
+                return jsonResponse(200, json{{"message", "Order cancelled"}});
+            }
+            return errorResponse(400, "Cannot cancel order in its current state");
         }
     );
 
-    // POST /api/orders/<int>/pay
+    // POST /api/orders/<int>/pay (Owner or Admin; supports optional {"simulateFailure": true})
     CROW_ROUTE(app, "/api/orders/<int>/pay").methods(crow::HTTPMethod::Post)(
-        [&](int orderId) {
-            if (orderService.markPaid(orderId)) {
-                json body; body["message"] = "Payment successful";
-                return crow::response(200, body.dump());
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
+
+            auto opt = orderService.getOrder(orderId);
+            if (!opt.has_value()) return errorResponse(404, "Order not found");
+            const User& caller = ctx.auth->user;
+            if (opt->customerId != caller.id() && caller.role != UserRole::Admin) {
+                return errorResponse(403, "Access denied");
             }
-            json body; body["error"] = "Cannot process payment";
-            return crow::response(400, body.dump());
+
+            bool simulateFailure = false;
+            if (!req.body.empty()) {
+                try {
+                    auto payload = json::parse(req.body);
+                    if (payload.is_object()) {
+                        simulateFailure = payload.value("simulateFailure", false);
+                    }
+                } catch (...) {}
+            }
+
+            if (!orderService.markPaid(orderId, simulateFailure, caller.id())) {
+                return errorResponse(400, "Cannot process payment for this order");
+            }
+            if (simulateFailure) {
+                return jsonResponse(402, json{
+                    {"error", "Simulated payment declined. Reserved stock has been released."},
+                    {"status", "payment_failed"}
+                });
+            }
+            return jsonResponse(200, json{{"message", "Payment successful"}, {"status", "paid"}});
         }
     );
 
-    // POST /api/orders/<int>/processing
+    // POST /api/orders/<int>/processing (Staff/Admin)
     CROW_ROUTE(app, "/api/orders/<int>/processing").methods(crow::HTTPMethod::Post)(
-        [&](int orderId) {
-            if (orderService.markProcessing(orderId)) {
-                json body; body["message"] = "Order processing";
-                return crow::response(200, body.dump());
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireStaff(ctx, errRes)) return errRes;
+
+            if (orderService.markProcessing(orderId, ctx.auth->user.id())) {
+                return jsonResponse(200, json{{"message", "Order moved to processing"}});
             }
-            json body; body["error"] = "Cannot update order status";
-            return crow::response(400, body.dump());
+            return errorResponse(400, "Cannot update order status");
         }
     );
 
-    // POST /api/orders/<int>/dispatched
+    // POST /api/orders/<int>/dispatched (Staff/Admin)
     CROW_ROUTE(app, "/api/orders/<int>/dispatched").methods(crow::HTTPMethod::Post)(
-        [&](int orderId) {
-            if (orderService.markDispatched(orderId)) {
-                json body; body["message"] = "Order dispatched";
-                return crow::response(200, body.dump());
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireStaff(ctx, errRes)) return errRes;
+
+            if (orderService.markDispatched(orderId, ctx.auth->user.id())) {
+                return jsonResponse(200, json{{"message", "Order dispatched"}});
             }
-            json body; body["error"] = "Cannot update order status";
-            return crow::response(400, body.dump());
+            return errorResponse(400, "Cannot update order status");
         }
     );
 
-    // POST /api/orders/<int>/delivered
+    // POST /api/orders/<int>/delivered (Staff/Admin)
     CROW_ROUTE(app, "/api/orders/<int>/delivered").methods(crow::HTTPMethod::Post)(
-        [&](int orderId) {
-            if (orderService.markDelivered(orderId)) {
-                json body; body["message"] = "Order delivered";
-                return crow::response(200, body.dump());
+        [&](const crow::request& req, int orderId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireStaff(ctx, errRes)) return errRes;
+
+            if (orderService.markDelivered(orderId, ctx.auth->user.id())) {
+                return jsonResponse(200, json{{"message", "Order delivered"}});
             }
-            json body; body["error"] = "Cannot update order status";
-            return crow::response(400, body.dump());
+            return errorResponse(400, "Cannot update order status");
+        }
+    );
+
+    // GET /api/staff/stats (Staff/Admin dashboard summary)
+    CROW_ROUTE(app, "/api/staff/stats").methods(crow::HTTPMethod::Get)(
+        [&](const crow::request& req) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireStaff(ctx, errRes)) return errRes;
+
+            auto meds = productService.listAvailableProducts();
+            auto hcs = productService.listHealthcareProducts();
+            auto allOrders = orderService.listOrders(-1);
+            auto expiryAlerts = expiryService.getExpiryAlerts(90);
+            auto lowStockAlerts = expiryService.getLowStockAlerts(10);
+
+            double totalRevenue = 0.0;
+            int pendingCount = 0;
+            for (const auto& o : allOrders) {
+                if (o.paymentStatus == "success") totalRevenue += o.totalAmount;
+                if (o.status == "pending" || o.status == "paid" || o.status == "processing") {
+                    ++pendingCount;
+                }
+            }
+
+            return jsonResponse(200, json{
+                {"productCount", meds.size() + hcs.size()},
+                {"orderCount", allOrders.size()},
+                {"activeOrders", pendingCount},
+                {"inventoryValue", inventoryService.getInventoryValue(-1)},
+                {"revenue", totalRevenue},
+                {"expiryAlertCount", expiryAlerts.size()},
+                {"lowStockAlertCount", lowStockAlerts.size()}
+            });
         }
     );
 }

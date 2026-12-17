@@ -1,46 +1,17 @@
 #pragma once
 #include "product.h"
-#include "repositories/product_repository.h"
-#include <string>
+#include "repositories/repository_interfaces.h"
 #include <vector>
-#include <optional>
-#include <map>
 
-// MedicineService - manages medicine details and prescription requirements
 class MedicineService {
 private:
-    ProductRepository& productRepo;
+    IProductRepository& productRepo;
 
 public:
-    explicit MedicineService(ProductRepository& repo) : productRepo(repo) {}
+    explicit MedicineService(IProductRepository& repo);
 
-    std::vector<Product> listPrescriptionRequired() {
-        std::vector<Product> result;
-        for (auto& p : productRepo.findByCategory(ProductCategory::Medicine)) {
-            if (p.prescriptionRequired && !p.isArchived) {
-                result.push_back(p);
-            }
-        }
-        return result;
-    }
-
-    std::vector<Product> listOverTheCounter() {
-        std::vector<Product> result;
-        for (auto& p : productRepo.findByCategory(ProductCategory::Medicine)) {
-            if (!p.prescriptionRequired && !p.isArchived) {
-                result.push_back(p);
-            }
-        }
-        return result;
-    }
-
-    bool isPrescriptionRequired(int productId) {
-        auto opt = productRepo.findById(productId);
-        return opt.has_value() && opt.value().prescriptionRequired;
-    }
-
-    bool isMedicine(int productId) {
-        auto opt = productRepo.findById(productId);
-        return opt.has_value() && opt.value().category == ProductCategory::Medicine;
-    }
+    std::vector<Product> listPrescriptionRequired();
+    std::vector<Product> listOverTheCounter();
+    bool isPrescriptionRequired(int productId);
+    bool isMedicine(int productId);
 };

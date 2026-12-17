@@ -1,45 +1,35 @@
 #pragma once
 #include "crow.h"
 #include "auth_service.h"
+#include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
-#include <functional>
 
-// Middleware wrapper: protects a route handler with authentication + optional role check.
-// Usage: CROW_ROUTE(app, "/api/protected")([&](const crow::request& req){
-//     auto* ctx = req.get_user_context();
-//     ...
-// });
-//
-// We attach the authenticated User to crow::request via a middleware middleware object.
+using json = nlohmann::json;
 
 struct AuthContext {
     bool authenticated = false;
     User user;
 };
 
-class AuthMiddleware {
-public:
-    AuthService& authService;
+struct AuthMiddleware {
+    AuthService* authService = nullptr;
 
-    explicit AuthMiddleware(AuthService& svc) : authService(svc) {}
-
-    // Called before the route handler. Sets req.get_user_context() if we add a context.
-    // Crow uses middleware base class; we implement before_handle.
     struct context {
         std::optional<AuthContext> auth;
     };
 
-    void before_handle(crow::request& req, crow::response& res, context& ctx) {
-        // Skip auth for public routes (handled in route registration instead)
+    void before_handle(crow::request& req, crow::response& /*res*/, context& ctx) {
         ctx.auth = std::nullopt;
+        if (!authService) return;
 
         auto authHeader = req.get_header_value("Authorization");
         if (authHeader.empty()) return;
 
-        std::string prefix = "Bearer ";
+        const std::string prefix = "Bearer ";
         if (authHeader.rfind(prefix, 0) == 0) {
             std::string token = authHeader.substr(prefix.size());
-            auto optUser = authService.validateToken(token);
+            auto optUser = authService->validateToken(token);
             if (optUser.has_value()) {
                 AuthContext ac;
                 ac.authenticated = true;
@@ -52,30 +42,57 @@ public:
     void after_handle(crow::request& /*req*/, crow::response& /*res*/, context& /*ctx*/) {}
 };
 
-// Helper: require authentication. Returns 401 if not authenticated.
-inline crow::response requireAuth(const std::optional<AuthContext>& auth) {
-    if (!auth || !auth->authenticated) {
-        json body;
-        body["error"] = "Authentication required";
-        return crow::response(401, body.dump());
-    }
-    return crow::response(200, "");
+inline crow::response jsonResponse(int status, const json& body) {
+    crow::response res(status, body.dump());
+    res.set_header("Content-Type", "application/json");
+    return res;
 }
 
-// Helper: require a specific role. Returns 403 if not authorized.
-inline crow::response requireRole(const std::optional<AuthContext>& auth, UserRole role) {
-    if (!auth || !auth->authenticated) {
-        json body;
-        body["error"] = "Authentication required";
-        return crow::response(401, body.dump());
-    }
-    if (auth->user.role != role) {
-        json body;
-        body["error"] = "Insufficient permissions";
-        return crow::response(403, body.dump());
-    }
-    return crow::response(200, "");
+inline crow::response errorResponse(int status, const std::string& message) {
+    return jsonResponse(status, json{{"error", message}});
 }
 
-#include <nlohmann/json.hpp>
-using json = nlohmann::json;
+inline bool parseJsonBody(const crow::request& req, json& out, crow::response& errRes) {
+    if (req.body.empty()) {
+        errRes = errorResponse(400, "Request body is required");
+        return false;
+    }
+    try {
+        out = json::parse(req.body);
+        if (!out.is_object()) {
+            errRes = errorResponse(400, "JSON body must be an object");
+            return false;
+        }
+        return true;
+    } catch (const json::parse_error&) {
+        errRes = errorResponse(400, "Invalid JSON payload");
+        return false;
+    }
+}
+
+inline bool requireAuthenticated(const AuthMiddleware::context& ctx, crow::response& errRes) {
+    if (!ctx.auth || !ctx.auth->authenticated) {
+        errRes = errorResponse(401, "Authentication required");
+        return false;
+    }
+    return true;
+}
+
+inline bool requireStaff(const AuthMiddleware::context& ctx, crow::response& errRes) {
+    if (!requireAuthenticated(ctx, errRes)) return false;
+    UserRole r = ctx.auth->user.role;
+    if (r != UserRole::Employee && r != UserRole::Admin) {
+        errRes = errorResponse(403, "Staff or admin privileges required");
+        return false;
+    }
+    return true;
+}
+
+inline bool requireAdmin(const AuthMiddleware::context& ctx, crow::response& errRes) {
+    if (!requireAuthenticated(ctx, errRes)) return false;
+    if (ctx.auth->user.role != UserRole::Admin) {
+        errRes = errorResponse(403, "Administrator privileges required");
+        return false;
+    }
+    return true;
+}

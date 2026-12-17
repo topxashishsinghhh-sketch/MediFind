@@ -6,41 +6,55 @@
 using json = nlohmann::json;
 
 struct CartItem {
-    int productId;
-    int quantity;
+    int productId = 0;
+    int quantity = 0;
 };
 
 struct Cart {
-    int customerId;
+    int customerId = 0;
     std::vector<CartItem> items;
 };
 
 struct Address {
-    int id;
-    int customerId;
-    std::string label;           // home, office, etc.
+    int id = 0;
+    int customerId = 0;
+    std::string label;           // Home, Office, etc.
     std::string street;
     std::string city;
     std::string state;
     std::string postalCode;
     std::string phone;
-    bool isDefault;
+    bool isDefault = false;
+
+    json toJson() const {
+        return json{
+            {"id", id},
+            {"customerId", customerId},
+            {"label", label},
+            {"street", street},
+            {"city", city},
+            {"state", state},
+            {"postalCode", postalCode},
+            {"phone", phone},
+            {"isDefault", isDefault}
+        };
+    }
 };
 
 struct Prescription {
-    int id;
-    int customerId;
-    int orderId;                 // optional, links to order
-    std::string filePath;        // protected reference, never exposed directly
+    int id = 0;
+    int customerId = 0;
+    int orderId = 0;
+    std::string filePath;
     std::string status;          // pending, approved, rejected, clarification_required
-    std::string reviewerId;      // employee who reviewed
+    std::string reviewerId;
     std::string decisionReason;
     std::string createdAt;
     std::string reviewedAt;
 };
 
 struct Supplier {
-    int id;
+    int id = 0;
     std::string name;
     std::string contactPerson;
     std::string phone;
@@ -49,21 +63,33 @@ struct Supplier {
 };
 
 struct Notification {
-    int id;
-    int userId;
+    int id = 0;
+    int userId = 0;
     std::string title;
     std::string message;
-    std::string type;            // info, warning, alert, success
-    bool isRead;
+    std::string type;
+    bool isRead = false;
     std::string createdAt;
 };
 
 struct AuditLog {
-    int id;
-    int userId;
+    int id = 0;
+    int userId = 0;
     std::string action;
     std::string entityType;
-    int entityId;
+    int entityId = 0;
     std::string details;
     std::string createdAt;
+
+    json toJson() const {
+        return json{
+            {"id", id},
+            {"userId", userId},
+            {"action", action},
+            {"entityType", entityType},
+            {"entityId", entityId},
+            {"details", details},
+            {"createdAt", createdAt}
+        };
+    }
 };

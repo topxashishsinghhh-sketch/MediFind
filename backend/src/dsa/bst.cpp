@@ -1,110 +1,99 @@
-#include <string>
-#include <optional>
-#include <vector>
+#include "dsa/bst.h"
 
-// Custom Binary Search Tree - Batch expiry-date indexing
-// In-order traversal for expiry ordering (FEFO)
+ExpiryBST::~ExpiryBST() {
+    destroyTree(root);
+}
 
-struct BatchNode {
-    int batchId;
-    std::string expiryDate; // YYYY-MM-DD format, lexicographically comparable
-    int productId;
-    BatchNode* left;
-    BatchNode* right;
+void ExpiryBST::destroyTree(BatchNode* node) {
+    if (!node) return;
+    destroyTree(node->left);
+    destroyTree(node->right);
+    delete node;
+}
 
-    BatchNode(int bid, const std::string& exp, int pid)
-        : batchId(bid), expiryDate(exp), productId(pid), left(nullptr), right(nullptr) {}
-};
+void ExpiryBST::clear() {
+    destroyTree(root);
+    root = nullptr;
+}
 
-class ExpiryBST {
-private:
-    BatchNode* root;
-
-    void destroyTree(BatchNode* node) {
-        if (!node) return;
-        destroyTree(node->left);
-        destroyTree(node->right);
-        delete node;
+BatchNode* ExpiryBST::insertNode(BatchNode* node, int batchId, const std::string& expiryDate, int productId) {
+    if (!node) return new BatchNode(batchId, expiryDate, productId);
+    if (expiryDate < node->expiryDate ||
+        (expiryDate == node->expiryDate && batchId < node->batchId)) {
+        node->left = insertNode(node->left, batchId, expiryDate, productId);
+    } else {
+        node->right = insertNode(node->right, batchId, expiryDate, productId);
     }
+    return node;
+}
 
-    BatchNode* insertNode(BatchNode* node, int batchId, const std::string& expiryDate, int productId) {
-        if (!node) return new BatchNode(batchId, expiryDate, productId);
-        if (expiryDate < node->expiryDate) {
-            node->left = insertNode(node->left, batchId, expiryDate, productId);
-        } else {
-            node->right = insertNode(node->right, batchId, expiryDate, productId);
+BatchNode* ExpiryBST::searchNode(BatchNode* node, const std::string& expiryDate) const {
+    if (!node) return nullptr;
+    if (expiryDate == node->expiryDate) return node;
+    if (expiryDate < node->expiryDate) return searchNode(node->left, expiryDate);
+    return searchNode(node->right, expiryDate);
+}
+
+void ExpiryBST::inorder(BatchNode* node, std::vector<BatchNode*>& result) const {
+    if (!node) return;
+    inorder(node->left, result);
+    result.push_back(node);
+    inorder(node->right, result);
+}
+
+BatchNode* ExpiryBST::findMin(BatchNode* node) const {
+    while (node && node->left) node = node->left;
+    return node;
+}
+
+BatchNode* ExpiryBST::removeNode(BatchNode* node, const std::string& expiryDate, int batchIdFilter) {
+    if (!node) return nullptr;
+    if (expiryDate < node->expiryDate ||
+        (expiryDate == node->expiryDate && batchIdFilter != -1 && batchIdFilter < node->batchId)) {
+        node->left = removeNode(node->left, expiryDate, batchIdFilter);
+    } else if (expiryDate > node->expiryDate ||
+               (expiryDate == node->expiryDate && batchIdFilter != -1 && batchIdFilter > node->batchId)) {
+        node->right = removeNode(node->right, expiryDate, batchIdFilter);
+    } else {
+        if (!node->left) {
+            BatchNode* temp = node->right;
+            delete node;
+            return temp;
         }
-        return node;
-    }
-
-    BatchNode* searchNode(BatchNode* node, const std::string& expiryDate) const {
-        if (!node) return nullptr;
-        if (expiryDate == node->expiryDate) return node;
-        if (expiryDate < node->expiryDate) return searchNode(node->left, expiryDate);
-        return searchNode(node->right, expiryDate);
-    }
-
-    void inorder(BatchNode* node, std::vector<BatchNode*>& result) const {
-        if (!node) return;
-        inorder(node->left, result);
-        result.push_back(node);
-        inorder(node->right, result);
-    }
-
-    BatchNode* findMin(BatchNode* node) {
-        while (node && node->left) node = node->left;
-        return node;
-    }
-
-    BatchNode* removeNode(BatchNode* node, const std::string& expiryDate) {
-        if (!node) return nullptr;
-        if (expiryDate < node->expiryDate) {
-            node->left = removeNode(node->left, expiryDate);
-        } else if (expiryDate > node->expiryDate) {
-            node->right = removeNode(node->right, expiryDate);
-        } else {
-            if (!node->left) {
-                BatchNode* temp = node->right;
-                delete node;
-                return temp;
-            } else if (!node->right) {
-                BatchNode* temp = node->left;
-                delete node;
-                return temp;
-            }
-            BatchNode* temp = findMin(node->right);
-            node->expiryDate = temp->expiryDate;
-            node->batchId = temp->batchId;
-            node->productId = temp->productId;
-            node->right = removeNode(node->right, temp->expiryDate);
+        if (!node->right) {
+            BatchNode* temp = node->left;
+            delete node;
+            return temp;
         }
-        return node;
+        BatchNode* temp = findMin(node->right);
+        node->expiryDate = temp->expiryDate;
+        node->batchId = temp->batchId;
+        node->productId = temp->productId;
+        node->right = removeNode(node->right, temp->expiryDate, temp->batchId);
     }
+    return node;
+}
 
-public:
-    ExpiryBST() : root(nullptr) {}
-    ~ExpiryBST() { destroyTree(root); }
+void ExpiryBST::insert(int batchId, const std::string& expiryDate, int productId) {
+    root = insertNode(root, batchId, expiryDate, productId);
+}
 
-    void insert(int batchId, const std::string& expiryDate, int productId) {
-        root = insertNode(root, batchId, expiryDate, productId);
-    }
+std::optional<int> ExpiryBST::search(const std::string& expiryDate) const {
+    BatchNode* node = searchNode(root, expiryDate);
+    if (node) return node->batchId;
+    return std::nullopt;
+}
 
-    std::optional<int> search(const std::string& expiryDate) const {
-        BatchNode* node = searchNode(root, expiryDate);
-        if (node) return node->batchId;
-        return std::nullopt;
-    }
+void ExpiryBST::remove(const std::string& expiryDate) {
+    root = removeNode(root, expiryDate, -1);
+}
 
-    void remove(const std::string& expiryDate) {
-        root = removeNode(root, expiryDate);
-    }
+void ExpiryBST::removeBatch(const std::string& expiryDate, int batchId) {
+    root = removeNode(root, expiryDate, batchId);
+}
 
-    // FEFO ordering: earliest expiry first
-    std::vector<BatchNode*> getExpiryOrder() const {
-        std::vector<BatchNode*> result;
-        inorder(root, result);
-        return result;
-    }
-
-    bool empty() const { return root == nullptr; }
-};
+std::vector<BatchNode*> ExpiryBST::getExpiryOrder() const {
+    std::vector<BatchNode*> result;
+    inorder(root, result);
+    return result;
+}

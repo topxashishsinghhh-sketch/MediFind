@@ -1,15 +1,32 @@
 #pragma once
 #include "product.h"
 #include "repositories/csv_repository.h"
+#include "repositories/repository_interfaces.h"
 #include <string>
 #include <vector>
 #include <mutex>
 
-class OrderRepository : public CsvRepository<Order> {
+class OrderRepository : public CsvRepository<Order>, public IOrderRepository {
 public:
-    OrderRepository(const std::string& filePath) : CsvRepository<Order>(filePath) {}
+    explicit OrderRepository(const std::string& filePath) : CsvRepository<Order>(filePath) {}
 
-    std::vector<Order> findByCustomer(int customerId) {
+    std::optional<Order> findById(int id) override {
+        return CsvRepository<Order>::findById(id);
+    }
+
+    std::vector<Order> findAll() override {
+        return CsvRepository<Order>::findAll();
+    }
+
+    int create(Order item) override {
+        return CsvRepository<Order>::create(std::move(item));
+    }
+
+    bool update(int id, const Order& item) override {
+        return CsvRepository<Order>::update(id, item);
+    }
+
+    std::vector<Order> findByCustomer(int customerId) override {
         std::lock_guard<std::mutex> lock(mutex);
         std::vector<Order> result;
         for (auto& [id, order] : cache) {
@@ -20,7 +37,7 @@ public:
         return result;
     }
 
-    std::vector<Order> findByStatus(const std::string& status) {
+    std::vector<Order> findByStatus(const std::string& status) override {
         std::lock_guard<std::mutex> lock(mutex);
         std::vector<Order> result;
         for (auto& [id, order] : cache) {
@@ -32,11 +49,15 @@ public:
     }
 };
 
-class OrderItemRepository : public CsvRepository<OrderItem> {
+class OrderItemRepository : public CsvRepository<OrderItem>, public IOrderItemRepository {
 public:
-    OrderItemRepository(const std::string& filePath) : CsvRepository<OrderItem>(filePath) {}
+    explicit OrderItemRepository(const std::string& filePath) : CsvRepository<OrderItem>(filePath) {}
 
-    std::vector<OrderItem> findByOrder(int orderId) {
+    int create(OrderItem item) override {
+        return CsvRepository<OrderItem>::create(std::move(item));
+    }
+
+    std::vector<OrderItem> findByOrder(int orderId) override {
         std::lock_guard<std::mutex> lock(mutex);
         std::vector<OrderItem> result;
         for (auto& [id, item] : cache) {

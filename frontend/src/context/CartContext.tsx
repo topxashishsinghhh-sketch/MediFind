@@ -8,32 +8,25 @@ interface CartContextType {
   removeItem: (productId: number) => void;
   clear: () => void;
   itemCount: number;
-  total: number;
-  isLoading: boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [isLoading] = useState(false);
-
-  useEffect(() => {
+  const [items, setItems] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('medifind-cart');
-      if (saved) {
-        setItems(JSON.parse(saved));
-      }
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      // ignore
+      return [];
     }
-  }, []);
+  });
 
   useEffect(() => {
     try {
       localStorage.setItem('medifind-cart', JSON.stringify(items));
     } catch {
-      // ignore
+      // ignore storage quota errors
     }
   }, [items]);
 
@@ -66,10 +59,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clear = useCallback(() => setItems([]), []);
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
-  const total = 0;
 
   return (
-    <CartContext.Provider value={{ items, addItem, updateQuantity, removeItem, clear, itemCount, total, isLoading }}>
+    <CartContext.Provider value={{ items, addItem, updateQuantity, removeItem, clear, itemCount }}>
       {children}
     </CartContext.Provider>
   );

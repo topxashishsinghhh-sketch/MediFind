@@ -22,6 +22,8 @@ export interface Product {
   imageUrl: string;
   isArchived: boolean;
   createdAt: string;
+  availableStock?: number;
+  minPrice?: number;
 }
 
 export interface Batch {
@@ -83,30 +85,46 @@ export interface Address {
   isDefault: boolean;
 }
 
-export interface Prescription {
+export interface InventoryAlert {
+  priority: number;
+  batchId: number;
+  productId: number;
+  type: 'expiry' | 'low_stock';
+  message: string;
+}
+
+export interface StaffStats {
+  productCount: number;
+  orderCount: number;
+  activeOrders: number;
+  inventoryValue: number;
+  revenue: number;
+  expiryAlertCount: number;
+  lowStockAlertCount: number;
+}
+
+export interface AuditLog {
   id: number;
-  customerId: number;
-  orderId: number | null;
-  filePath: string;
-  status: 'pending' | 'approved' | 'rejected' | 'clarification_required';
-  reviewerId: string | null;
-  decisionReason: string | null;
+  userId: number;
+  action: string;
+  entityType: string;
+  entityId: number;
+  details: string;
   createdAt: string;
-  reviewedAt: string | null;
 }
 
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
   message?: string;
+  status?: number;
 }
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE =
+  (import.meta.env.VITE_API_BASE as string | undefined) ??
+  (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 
-async function request<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<ApiResponse<T>> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
   const token = localStorage.getItem('token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -123,75 +141,122 @@ async function request<T>(
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: body.error || `Request failed with status ${res.status}` };
+      return {
+        error: body.error || `Request failed (${res.status})`,
+        status: res.status,
+      };
     }
-    return { data: body as T, message: body.message };
+    return { data: body as T, message: body.message, status: res.status };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : 'Network error' };
+    return { error: err instanceof Error ? err.message : 'Unable to reach MediFind server' };
   }
 }
 
 export const api = {
   get: <T>(path: string) => request<T>(path, { method: 'GET' }),
   post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
+    request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
+    request<T>(path, { method: 'PUT', body: body !== undefined ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
 export const authApi = {
-  register: (data: { email: string; password: string; fullName: string; phone: string; role?: UserRole }) =>
-    api.post<User>('/auth/register', data),
+  register: (data: { email: string; password: string; fullName: string; phone: string }) =>
+    api.post<{ token: string; user: User }>('/auth/register', data),
   login: (data: { email: string; password: string }) =>
     api.post<{ token: string; user: User }>('/auth/login', data),
-  me: () => api.get<User>('/auth/me'),
+  me: () => api.get<{ user: User }>('/auth/me'),
+  logout: () => api.post<{ message: string }>('/auth/logout'),
+};
+
+export const addressApi = {
+  list: async (): Promise<ApiResponse<Address[]>> => {
+    const res = await api.get<{ addresses: Address[] }>('/addresses');
+    return res.data ? { data: res.data.addresses } : { error: res.error };
+  },
+  create: (data: {
+    label: string;
+    street: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    phone?: string;
+    isDefault?: boolean;
+  }) => api.post<{ address: Address }>('/addresses', data),
+  remove: (id: number) => api.delete(`/addresses/${id}`),
 };
 
 export const productApi = {
-  list: async (params?: { category?: string; search?: string; prescriptionRequired?: boolean }): Promise<ApiResponse<Product[]>> => {
+  list: async (params?: {
+    category?: string;
+    search?: string;
+    prescriptionRequired?: boolean;
+  }): Promise<ApiResponse<Product[]>> => {
     const qs = new URLSearchParams();
     if (params?.category) qs.set('category', params.category);
     if (params?.search) qs.set('search', params.search);
-    if (params?.prescriptionRequired !== undefined) qs.set('prescriptionRequired', String(params.prescriptionRequired));
-    const res = await api.get<{ products?: Product[] } | Product[]>(`/products?${qs.toString()}`);
+    if (params?.prescriptionRequired !== undefined) {
+      qs.set('prescriptionRequired', String(params.prescriptionRequired));
+    }
+    const query = qs.toString();
+    const res = await api.get<{ products?: Product[] } | Product[]>(`/products${query ? `?${query}` : ''}`);
     if (res.data) {
       const items = Array.isArray(res.data) ? res.data : (res.data.products ?? []);
-      return { data: items, message: res.message, error: res.error };
+      return { data: items, message: res.message };
     }
-    return { error: res.error, message: res.message };
+    return { error: res.error };
   },
   get: (id: number) => api.get<ProductWithBatches>(`/products/${id}`),
-  search: (q: string) => api.get<Product[]>(`/products/search?q=${encodeURIComponent(q)}`),
-};
-
-export const cartApi = {
-  get: () => api.get<{ items: CartItem[] }>('/cart'),
-  add: (item: CartItem) => api.post('/cart/items', item),
-  update: (productId: number, quantity: number) =>
-    api.put(`/cart/items/${productId}`, { quantity }),
-  remove: (productId: number) => api.delete(`/cart/items/${productId}`),
-  clear: () => api.delete('/cart'),
+  create: (data: {
+    name: string;
+    brand: string;
+    category: 'medicine' | 'healthcare';
+    manufacturer: string;
+    strength?: string;
+    dosageForm?: string;
+    prescriptionRequired: boolean;
+    description: string;
+  }) => api.post<{ id: number; message: string }>('/products', data),
+  createBatch: (data: {
+    productId: number;
+    manufacturingDate: string;
+    expiryDate: string;
+    purchasePrice: number;
+    sellingPrice: number;
+    physicalQuantity: number;
+    supplierId?: number;
+  }) => api.post<{ id: number; message: string }>('/batches', data),
 };
 
 export const orderApi = {
-  list: () => api.get<Order[]>(`/orders`),
+  list: async (): Promise<ApiResponse<Order[]>> => {
+    const res = await api.get<{ orders: Order[] }>('/orders');
+    return res.data ? { data: res.data.orders } : { error: res.error };
+  },
   get: (id: number) => api.get<Order>(`/orders/${id}`),
-  create: (data: { customerId: number; items: { productId: number; quantity: number }[]; deliveryAddress: string }) =>
-    api.post<{ id: number; message: string }>('/orders', data),
-  cancel: (id: number) => api.post(`/orders/${id}/cancel`),
+  create: (data: { items: { productId: number; quantity: number }[]; deliveryAddress: string }) =>
+    api.post<{ id: number; order: Order; message: string }>('/orders', data),
+  pay: (id: number, simulateFailure = false) =>
+    api.post<{ message?: string; status: string }>(`/orders/${id}/pay`, { simulateFailure }),
+  cancel: (id: number) => api.post<{ message: string }>(`/orders/${id}/cancel`),
+  markProcessing: (id: number) => api.post<{ message: string }>(`/orders/${id}/processing`),
+  markDispatched: (id: number) => api.post<{ message: string }>(`/orders/${id}/dispatched`),
+  markDelivered: (id: number) => api.post<{ message: string }>(`/orders/${id}/delivered`),
 };
 
-export const prescriptionApi = {
-  list: () => api.get<Prescription[]>(`/prescriptions`),
-  upload: (data: { orderId?: number; file: File }) => {
-    const form = new FormData();
-    if (data.orderId) form.append('orderId', String(data.orderId));
-    form.append('file', data.file);
-    return request<Prescription>('/prescriptions/upload', {
-      method: 'POST',
-      headers: {} as Record<string, string>,
-      body: form,
-    });
+export const staffApi = {
+  stats: () => api.get<StaffStats>('/staff/stats'),
+  expiryAlerts: async (days = 90): Promise<ApiResponse<InventoryAlert[]>> => {
+    const res = await api.get<{ alerts: InventoryAlert[] }>(`/inventory/expiry-alerts?days=${days}`);
+    return res.data ? { data: res.data.alerts } : { error: res.error };
+  },
+  lowStockAlerts: async (threshold = 10): Promise<ApiResponse<InventoryAlert[]>> => {
+    const res = await api.get<{ alerts: InventoryAlert[] }>(`/inventory/low-stock?threshold=${threshold}`);
+    return res.data ? { data: res.data.alerts } : { error: res.error };
+  },
+  auditLogs: async (): Promise<ApiResponse<AuditLog[]>> => {
+    const res = await api.get<{ logs: AuditLog[] }>('/audit-logs');
+    return res.data ? { data: res.data.logs } : { error: res.error };
   },
 };

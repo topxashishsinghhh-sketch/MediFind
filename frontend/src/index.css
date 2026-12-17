@@ -1,22 +1,49 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy: #102A43;
-  --color-teal: #13A89E;
-  --color-soft-grey: #F3F7FA;
+  --color-navy: #0F2438;
+  --color-navy-700: #334155;
+  --color-navy-600: #475569;
+  --color-navy-500: #64748B;
+  --color-navy-300: #CBD5E1;
+  --color-navy-200: #E2E8F0;
+  --color-navy-100: #E2E8F0;
+  --color-navy-50: #F1F5F9;
+
+  --color-teal: #0D9488;
+  --color-teal-900: #0F766E;
+  --color-teal-200: #99F6E4;
+  --color-teal-100: #CCFBF1;
+  --color-teal-50: #F0FDFA;
+
+  --color-soft-grey: #F7F9FB;
   --color-white: #FFFFFF;
 
-  --font-sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
   color: var(--color-navy);
-  background: var(--color-soft-grey);
+  background-color: var(--color-soft-grey);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
+  color: var(--color-navy);
+  background-color: var(--color-soft-grey);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
