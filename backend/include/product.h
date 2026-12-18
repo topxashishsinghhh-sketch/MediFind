@@ -37,10 +37,16 @@ public:
     bool prescriptionRequired;
     std::string description;
     std::string imageUrl;
+    std::string whereToUse;
+    std::string howWhenToUse;
+    std::string safeAgeGroup;
+    std::string restrictedAgeGroup;
+    std::string restrictionLevel; // "otc", "rx", "extreme_rx"
     bool isArchived;
     std::string createdAt;
 
-    Product() : _id(0), category(ProductCategory::Healthcare), prescriptionRequired(false), isArchived(false) {}
+    Product() : _id(0), category(ProductCategory::Healthcare), prescriptionRequired(false),
+                restrictionLevel("otc"), isArchived(false) {}
 
     void setId(int newId) { _id = newId; }
     int id() const { return _id; }

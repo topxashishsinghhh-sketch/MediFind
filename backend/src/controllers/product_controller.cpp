@@ -117,12 +117,18 @@ void setupProductRoutes(MediFindApp& app, ProductService& productService,
             bool prescriptionRequired = payload.value("prescriptionRequired", false);
             std::string description = payload.value("description", "");
             std::string imageUrl = payload.value("imageUrl", "");
+            std::string whereToUse = payload.value("whereToUse", "");
+            std::string howWhenToUse = payload.value("howWhenToUse", "");
+            std::string safeAgeGroup = payload.value("safeAgeGroup", "");
+            std::string restrictedAgeGroup = payload.value("restrictedAgeGroup", "");
+            std::string restrictionLevel = payload.value("restrictionLevel", prescriptionRequired ? "rx" : "otc");
 
             ProductCategory cat = (toLowerStr(category) == "medicine")
                 ? ProductCategory::Medicine : ProductCategory::Healthcare;
 
             int result = productService.createProduct(name, brand, cat, manufacturer,
-                strength, dosageForm, prescriptionRequired, description, imageUrl);
+                strength, dosageForm, prescriptionRequired, description, imageUrl,
+                whereToUse, howWhenToUse, safeAgeGroup, restrictedAgeGroup, restrictionLevel);
 
             if (result == -1) return errorResponse(400, "Name, brand, and manufacturer are required");
             if (result == -2) return errorResponse(409, "Product with this name and brand already exists");

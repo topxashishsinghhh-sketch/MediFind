@@ -52,6 +52,11 @@ json Product::toJson() const {
     j["prescriptionRequired"] = prescriptionRequired;
     j["description"] = description;
     j["imageUrl"] = imageUrl;
+    j["whereToUse"] = whereToUse;
+    j["howWhenToUse"] = howWhenToUse;
+    j["safeAgeGroup"] = safeAgeGroup;
+    j["restrictedAgeGroup"] = restrictedAgeGroup;
+    j["restrictionLevel"] = restrictionLevel;
     j["isArchived"] = isArchived;
     j["createdAt"] = createdAt;
     return j;

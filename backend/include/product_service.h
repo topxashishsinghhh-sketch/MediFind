@@ -25,7 +25,12 @@ public:
                       ProductCategory category, const std::string& manufacturer,
                       const std::string& strength, const std::string& dosageForm,
                       bool prescriptionRequired, const std::string& description,
-                      const std::string& imageUrl);
+                      const std::string& imageUrl,
+                      const std::string& whereToUse = "",
+                      const std::string& howWhenToUse = "",
+                      const std::string& safeAgeGroup = "",
+                      const std::string& restrictedAgeGroup = "",
+                      const std::string& restrictionLevel = "");
     bool archiveProduct(int id);
     bool unarchiveProduct(int id);
     bool updateProduct(int id, const std::string& name, const std::string& brand,

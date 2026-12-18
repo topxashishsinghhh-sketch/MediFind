@@ -45,7 +45,12 @@ int ProductService::createProduct(const std::string& name, const std::string& br
                                   ProductCategory category, const std::string& manufacturer,
                                   const std::string& strength, const std::string& dosageForm,
                                   bool prescriptionRequired, const std::string& description,
-                                  const std::string& imageUrl) {
+                                  const std::string& imageUrl,
+                                  const std::string& whereToUse,
+                                  const std::string& howWhenToUse,
+                                  const std::string& safeAgeGroup,
+                                  const std::string& restrictedAgeGroup,
+                                  const std::string& restrictionLevel) {
     if (name.empty() || brand.empty() || manufacturer.empty()) {
         return -1;
     }
@@ -63,6 +68,11 @@ int ProductService::createProduct(const std::string& name, const std::string& br
     p.prescriptionRequired = prescriptionRequired;
     p.description = description;
     p.imageUrl = imageUrl;
+    p.whereToUse = whereToUse;
+    p.howWhenToUse = howWhenToUse;
+    p.safeAgeGroup = safeAgeGroup;
+    p.restrictedAgeGroup = restrictedAgeGroup;
+    p.restrictionLevel = restrictionLevel.empty() ? (prescriptionRequired ? "rx" : "otc") : restrictionLevel;
     p.isArchived = false;
     p.createdAt = currentTimeIso();
 

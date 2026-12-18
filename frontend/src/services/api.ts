@@ -20,6 +20,11 @@ export interface Product {
   prescriptionRequired: boolean;
   description: string;
   imageUrl: string;
+  whereToUse?: string;
+  howWhenToUse?: string;
+  safeAgeGroup?: string;
+  restrictedAgeGroup?: string;
+  restrictionLevel?: 'otc' | 'rx' | 'extreme_rx';
   isArchived: boolean;
   createdAt: string;
   availableStock?: number;

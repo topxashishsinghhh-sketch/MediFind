@@ -28,8 +28,9 @@ void setupProductRoutes(MediFindApp& app, ProductService& productService,
                         IAuditRepository& auditRepo);
 void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
                       ProductService& productService, InventoryService& inventoryService,
-                      ExpiryService& expiryService);
+                      ExpiryService& expiryService, PrescriptionService& rxService);
 void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService);
+void seedExpandedCatalog(ProductService& productService, BatchService& batchService);
 
 static void seedSampleData(ProductService& productService, BatchService& batchService) {
     // Expanded Medicine Bank (INR pricing + realistic 2D packaging artwork)
@@ -210,15 +211,22 @@ int main() {
     }
 
     if (productRepo.findAll().empty()) {
-        seedSampleData(productService, batchService);
+        seedExpandedCatalog(productService, batchService);
     }
 
     // Seed a demo approved prescription for customer@medifind.demo if none exists
     if (auto custOpt = userRepo.findByEmail("customer@medifind.demo")) {
         if (rxRepo.findByCustomer(custOpt->id()).empty()) {
+            int demoRxProductId = 36; // Amoxicillin 250mg in expanded catalog
+            for (const auto& prod : productRepo.findAll()) {
+                if (prod.name == "Amoxicillin 250mg") {
+                    demoRxProductId = prod.id();
+                    break;
+                }
+            }
             std::string rxErr;
             PrescriptionItem item;
-            item.productId = 2; // Amoxicillin 250mg
+            item.productId = demoRxProductId;
             item.dosePerIntake = 1;
             item.intakesPerDay = 3;
             item.maxDays = 7;
@@ -273,7 +281,7 @@ int main() {
     setupAuthRoutes(app, authService, userService, addressRepo, auditRepo);
     setupProductRoutes(app, productService, medicineService, batchService,
                        inventoryService, expiryService, auditRepo);
-    setupOrderRoutes(app, orderService, productService, inventoryService, expiryService);
+    setupOrderRoutes(app, orderService, productService, inventoryService, expiryService, rxService);
     setupPrescriptionRoutes(app, rxService);
 
     uint16_t port = 8080;

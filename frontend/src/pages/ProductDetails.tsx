@@ -5,7 +5,7 @@ import type { ProductWithBatches, Batch } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
 import ProductViewer3D from '../components/ProductViewer3D';
-import { ShieldCheckIcon } from '../components/Icons';
+import { AlertTriangleIcon, ShieldCheckIcon } from '../components/Icons';
 
 export default function ProductDetails() {
   const { id } = useParams<{ id: string }>();
@@ -130,16 +130,39 @@ export default function ProductDetails() {
         </div>
 
         <div className="lg:col-span-7 space-y-6">
+          {product.restrictionLevel === 'extreme_rx' && (
+            <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 flex items-start gap-3">
+              <AlertTriangleIcon className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+              <div className="text-xs text-rose-900 leading-relaxed">
+                <strong className="block text-sm font-bold text-rose-950 mb-0.5">
+                  Extreme-Condition Medication — Doctor Permission Mandatory
+                </strong>
+                This medication is restricted to critical or specialist-monitored conditions and{' '}
+                <strong>cannot be dispensed or ordered without a pharmacist-approved doctor prescription</strong>.{' '}
+                <Link to="/prescriptions" className="underline font-semibold">
+                  Upload &amp; verify your prescription
+                </Link>
+                .
+              </div>
+            </div>
+          )}
+
           <div className="bg-white rounded-xl border border-navy-200 p-6 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-semibold border ${
-                  product.prescriptionRequired
+                  product.restrictionLevel === 'extreme_rx'
+                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                    : product.prescriptionRequired
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                     : 'bg-teal-50 text-teal-900 border-teal-200'
                 }`}
               >
-                {product.prescriptionRequired ? 'Prescription Required (Rx)' : 'Over the Counter (OTC)'}
+                {product.restrictionLevel === 'extreme_rx'
+                  ? 'Extreme Condition (Doctor Permission Mandatory)'
+                  : product.prescriptionRequired
+                  ? 'Prescription Required (Rx)'
+                  : 'Over the Counter (OTC)'}
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-mono tabular-nums border ${
@@ -213,6 +236,41 @@ export default function ProductDetails() {
               </button>
             </div>
           </div>
+
+          {/* Clinical Usage & Age-Group Safety */}
+          {(product.whereToUse || product.howWhenToUse || product.safeAgeGroup || product.restrictedAgeGroup) && (
+            <div className="bg-white rounded-xl border border-navy-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-navy border-b border-navy-100 pb-2.5">
+                Clinical Usage, Timing &amp; Age-Group Safety
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                {product.whereToUse && (
+                  <div className="p-3.5 rounded-lg bg-soft-grey border border-navy-100">
+                    <div className="font-mono uppercase text-[10px] text-navy-500 mb-1">Where to Use (Indications)</div>
+                    <p className="text-navy-800 leading-relaxed">{product.whereToUse}</p>
+                  </div>
+                )}
+                {product.howWhenToUse && (
+                  <div className="p-3.5 rounded-lg bg-soft-grey border border-navy-100">
+                    <div className="font-mono uppercase text-[10px] text-navy-500 mb-1">How &amp; When to Use</div>
+                    <p className="text-navy-800 leading-relaxed">{product.howWhenToUse}</p>
+                  </div>
+                )}
+                {product.safeAgeGroup && (
+                  <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+                    <div className="font-mono uppercase text-[10px] text-emerald-800 mb-1">Recommended Age Group</div>
+                    <p className="text-emerald-950 font-medium leading-relaxed">{product.safeAgeGroup}</p>
+                  </div>
+                )}
+                {product.restrictedAgeGroup && (
+                  <div className="p-3.5 rounded-lg bg-rose-50/70 border border-rose-200">
+                    <div className="font-mono uppercase text-[10px] text-rose-800 mb-1">Should NOT Use (Contraindicated)</div>
+                    <p className="text-rose-950 font-medium leading-relaxed">{product.restrictedAgeGroup}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* FEFO Batch Transparency Table */}
           <div className="bg-white rounded-xl border border-navy-200 overflow-hidden">

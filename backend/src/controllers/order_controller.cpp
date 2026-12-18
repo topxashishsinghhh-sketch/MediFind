@@ -3,11 +3,12 @@
 #include "inventory_service.h"
 #include "product_service.h"
 #include "expiry_service.h"
+#include "prescription_service.h"
 #include <vector>
 
 void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
                       ProductService& productService, InventoryService& inventoryService,
-                      ExpiryService& expiryService) {
+                      ExpiryService& expiryService, PrescriptionService& rxService) {
 
     // GET /api/orders (Authenticated: customers see own orders; staff/admin see all or ?customerId=N)
     CROW_ROUTE(app, "/api/orders").methods(crow::HTTPMethod::Get)(
@@ -72,11 +73,35 @@ void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
             }
 
             std::vector<CartItemRequest> cartItems;
+            auto customerPrescriptions = rxService.listForCustomer(ctx.auth->user.id());
             for (const auto& item : payload["items"]) {
                 if (!item.is_object()) return errorResponse(400, "Invalid item format");
                 int pid = item.value("productId", 0);
                 int qty = item.value("quantity", 0);
                 if (pid <= 0 || qty <= 0) return errorResponse(400, "Invalid item productId or quantity");
+
+                auto prodOpt = productService.getProduct(pid);
+                if (prodOpt.has_value() && prodOpt->restrictionLevel == "extreme_rx") {
+                    bool hasApprovedRx = false;
+                    for (const auto& rx : customerPrescriptions) {
+                        if (rx.status == "approved" && rx.consentGiven) {
+                            for (const auto& rxItem : rx.items) {
+                                if (rxItem.productId == pid) {
+                                    hasApprovedRx = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (hasApprovedRx) break;
+                    }
+                    if (!hasApprovedRx) {
+                        return errorResponse(
+                            403,
+                            "Doctor permission required: '" + prodOpt->name +
+                            "' is an extreme-condition medication and cannot be ordered without a pharmacist-approved prescription.");
+                    }
+                }
+
                 cartItems.push_back({pid, qty});
             }
 

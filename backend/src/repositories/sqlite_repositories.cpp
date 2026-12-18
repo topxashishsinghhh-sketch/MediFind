@@ -26,8 +26,13 @@ Product mapProduct(const SqliteStmt& stmt) {
     p.prescriptionRequired = stmt.colInt(7) != 0;
     p.description = stmt.colText(8);
     p.imageUrl = stmt.colText(9);
-    p.isArchived = stmt.colInt(10) != 0;
-    p.createdAt = stmt.colText(11);
+    p.whereToUse = stmt.colText(10);
+    p.howWhenToUse = stmt.colText(11);
+    p.safeAgeGroup = stmt.colText(12);
+    p.restrictedAgeGroup = stmt.colText(13);
+    p.restrictionLevel = stmt.colText(14);
+    p.isArchived = stmt.colInt(15) != 0;
+    p.createdAt = stmt.colText(16);
     return p;
 }
 
@@ -191,7 +196,9 @@ std::optional<Product> SqliteProductRepository::findById(int id) {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
-        "prescription_required, description, image_url, is_archived, created_at FROM products WHERE id = ?;");
+        "prescription_required, description, image_url, where_to_use, how_when_to_use, "
+        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "FROM products WHERE id = ?;");
     stmt.bindInt(1, id);
     if (stmt.step()) return mapProduct(stmt);
     return std::nullopt;
@@ -201,7 +208,9 @@ std::vector<Product> SqliteProductRepository::findAll() {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
-        "prescription_required, description, image_url, is_archived, created_at FROM products ORDER BY id ASC;");
+        "prescription_required, description, image_url, where_to_use, how_when_to_use, "
+        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "FROM products ORDER BY id ASC;");
     std::vector<Product> result;
     while (stmt.step()) result.push_back(mapProduct(stmt));
     return result;
@@ -211,7 +220,8 @@ std::vector<Product> SqliteProductRepository::findByCategory(ProductCategory cat
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
-        "prescription_required, description, image_url, is_archived, created_at "
+        "prescription_required, description, image_url, where_to_use, how_when_to_use, "
+        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
         "FROM products WHERE category = ? AND is_archived = 0 ORDER BY id ASC;");
     stmt.bindText(1, categoryToString(category));
     std::vector<Product> result;
@@ -223,7 +233,8 @@ std::vector<Product> SqliteProductRepository::findArchived() {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
-        "prescription_required, description, image_url, is_archived, created_at "
+        "prescription_required, description, image_url, where_to_use, how_when_to_use, "
+        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
         "FROM products WHERE is_archived = 1 ORDER BY id ASC;");
     std::vector<Product> result;
     while (stmt.step()) result.push_back(mapProduct(stmt));
@@ -242,8 +253,9 @@ int SqliteProductRepository::create(Product item) {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
         "INSERT INTO products(name, brand, category, manufacturer, strength, dosage_form, "
-        "prescription_required, description, image_url, is_archived, created_at) "
-        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+        "prescription_required, description, image_url, where_to_use, how_when_to_use, "
+        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
     stmt.bindText(1, item.name);
     stmt.bindText(2, item.brand);
     stmt.bindText(3, categoryToString(item.category));
@@ -253,8 +265,13 @@ int SqliteProductRepository::create(Product item) {
     stmt.bindInt(7, item.prescriptionRequired ? 1 : 0);
     stmt.bindText(8, item.description);
     stmt.bindText(9, item.imageUrl);
-    stmt.bindInt(10, item.isArchived ? 1 : 0);
-    stmt.bindText(11, item.createdAt);
+    stmt.bindText(10, item.whereToUse);
+    stmt.bindText(11, item.howWhenToUse);
+    stmt.bindText(12, item.safeAgeGroup);
+    stmt.bindText(13, item.restrictedAgeGroup);
+    stmt.bindText(14, item.restrictionLevel.empty() ? (item.prescriptionRequired ? "rx" : "otc") : item.restrictionLevel);
+    stmt.bindInt(15, item.isArchived ? 1 : 0);
+    stmt.bindText(16, item.createdAt);
     stmt.exec();
     return db.lastInsertRowId();
 }
@@ -264,7 +281,8 @@ bool SqliteProductRepository::update(int id, const Product& item) {
     SqliteStmt stmt(db.handle(),
         "UPDATE products SET name = ?, brand = ?, category = ?, manufacturer = ?, "
         "strength = ?, dosage_form = ?, prescription_required = ?, description = ?, "
-        "image_url = ?, is_archived = ? WHERE id = ?;");
+        "image_url = ?, where_to_use = ?, how_when_to_use = ?, safe_age_group = ?, "
+        "restricted_age_group = ?, restriction_level = ?, is_archived = ? WHERE id = ?;");
     stmt.bindText(1, item.name);
     stmt.bindText(2, item.brand);
     stmt.bindText(3, categoryToString(item.category));
@@ -274,8 +292,13 @@ bool SqliteProductRepository::update(int id, const Product& item) {
     stmt.bindInt(7, item.prescriptionRequired ? 1 : 0);
     stmt.bindText(8, item.description);
     stmt.bindText(9, item.imageUrl);
-    stmt.bindInt(10, item.isArchived ? 1 : 0);
-    stmt.bindInt(11, id);
+    stmt.bindText(10, item.whereToUse);
+    stmt.bindText(11, item.howWhenToUse);
+    stmt.bindText(12, item.safeAgeGroup);
+    stmt.bindText(13, item.restrictedAgeGroup);
+    stmt.bindText(14, item.restrictionLevel.empty() ? (item.prescriptionRequired ? "rx" : "otc") : item.restrictionLevel);
+    stmt.bindInt(15, item.isArchived ? 1 : 0);
+    stmt.bindInt(16, id);
     stmt.exec();
     return db.changes() > 0;
 }

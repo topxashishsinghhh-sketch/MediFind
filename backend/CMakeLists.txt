@@ -87,6 +87,7 @@ target_link_libraries(medifind-core PUBLIC sqlite3 Threads::Threads)
 # Server executable
 add_executable(medifind-server
     src/main.cpp
+    src/seed_catalog.cpp
     src/controllers/auth_controller.cpp
     src/controllers/product_controller.cpp
     src/controllers/order_controller.cpp

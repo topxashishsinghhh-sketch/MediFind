@@ -111,6 +111,11 @@ void SqliteDatabase::initSchema() {
             prescription_required INTEGER NOT NULL DEFAULT 0,
             description TEXT NOT NULL DEFAULT '',
             image_url TEXT NOT NULL DEFAULT '',
+            where_to_use TEXT NOT NULL DEFAULT '',
+            how_when_to_use TEXT NOT NULL DEFAULT '',
+            safe_age_group TEXT NOT NULL DEFAULT '',
+            restricted_age_group TEXT NOT NULL DEFAULT '',
+            restriction_level TEXT NOT NULL DEFAULT 'otc',
             is_archived INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
             UNIQUE(name, brand)
