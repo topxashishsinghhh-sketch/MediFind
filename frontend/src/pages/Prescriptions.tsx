@@ -23,6 +23,7 @@ export default function Prescriptions() {
   const [doctorName, setDoctorName] = useState('');
   const [notes, setNotes] = useState('');
   const [filePath, setFilePath] = useState('');
+  const [selectedFile, setSelectedFile] = useState<{ name: string; type: string; base64: string } | null>(null);
   const [productId, setProductId] = useState<number>(2);
   const [dosePerIntake, setDosePerIntake] = useState<number>(1);
   const [intakesPerDay, setIntakesPerDay] = useState<number>(2);
@@ -54,6 +55,47 @@ export default function Prescriptions() {
     }
   }, [isAuthenticated, authLoading, loadData]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Medical file must be smaller than 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+      setSelectedFile({
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+        base64,
+      });
+      setFilePath(file.name);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleOpenFile = async (rxId: number) => {
+    setError(null);
+    const res = await prescriptionApi.getFile(rxId);
+    if (res.error || !res.data) {
+      setError(res.error || 'Unable to load medical file from SQLite.');
+      return;
+    }
+    const dataUrl = `data:${res.data.mimeType};base64,${res.data.fileData}`;
+    const win = window.open();
+    if (win) {
+      win.document.write(
+        `<title>${res.data.fileName}</title><iframe src="${dataUrl}" style="border:0;width:100%;height:100vh;"></iframe>`
+      );
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -68,6 +110,9 @@ export default function Prescriptions() {
       doctorName: doctorName.trim(),
       notes: notes.trim(),
       filePath: filePath.trim() || 'patient_prescription.pdf',
+      fileName: selectedFile?.name,
+      mimeType: selectedFile?.type,
+      fileData: selectedFile?.base64,
       consentGiven,
       items: [{ productId, dosePerIntake, intakesPerDay, maxDays }],
     });
@@ -77,10 +122,11 @@ export default function Prescriptions() {
       setError(res.error);
       return;
     }
-    setMessage('Prescription submitted with consent. Awaiting pharmacist verification.');
+    setMessage('Prescription & medical file stored in SQLite with consent. Awaiting pharmacist verification.');
     setDoctorName('');
     setNotes('');
     setFilePath('');
+    setSelectedFile(null);
     setConsentGiven(false);
     loadData();
   };
@@ -191,7 +237,18 @@ export default function Prescriptions() {
                     <p className="text-xs text-navy-600 mt-1">Prescribed by {rx.doctorName}</p>
                     {rx.notes && <p className="text-xs text-navy-500 mt-0.5">{rx.notes}</p>}
                   </div>
-                  <span className="text-[11px] font-mono text-navy-500">{rx.filePath}</span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="text-[11px] font-mono text-navy-500">{rx.fileName || rx.filePath}</span>
+                    {rx.hasFile && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenFile(rx.id)}
+                        className="text-[11px] font-semibold text-teal-900 hover:underline cursor-pointer"
+                      >
+                        View Medical File
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {rx.items.map((item) => {
@@ -339,13 +396,14 @@ export default function Prescriptions() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-navy-700 mb-1">Prescription Reference / File</label>
+            <label className="block text-xs font-semibold text-navy-700 mb-1">
+              Attach Medical File <span className="font-normal text-navy-500">(PDF, PNG, JPG, TXT — stored in SQLite)</span>
+            </label>
             <input
-              type="text"
-              value={filePath}
-              onChange={(e) => setFilePath(e.target.value)}
-              placeholder="e.g. rx_clinic_2026.pdf"
-              className="w-full px-3 py-2 rounded-lg bg-soft-grey border border-navy-200 text-xs"
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.txt"
+              onChange={handleFileChange}
+              className="w-full text-xs text-navy-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-navy-200 file:bg-soft-grey file:text-xs file:font-semibold file:text-navy hover:file:border-teal"
             />
           </div>
 

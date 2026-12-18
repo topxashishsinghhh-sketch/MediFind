@@ -93,7 +93,7 @@ export default function OrderConfirmation() {
                     Product #{item.productId} × {item.quantity}{' '}
                     <span className="font-mono text-navy-500">(Batch #{item.batchId})</span>
                   </span>
-                  <span className="tabular-nums font-semibold text-navy">${item.totalPrice.toFixed(2)}</span>
+                  <span className="tabular-nums font-semibold text-navy">₹{item.totalPrice.toFixed(2)}</span>
                 </div>
               ))}
             </div>
@@ -102,7 +102,7 @@ export default function OrderConfirmation() {
 
         <div className="border-t border-navy-100 pt-4 flex justify-between items-baseline">
           <span className="text-sm font-bold text-navy">Total Amount</span>
-          <span className="text-xl font-bold text-navy tabular-nums">${order.totalAmount.toFixed(2)}</span>
+          <span className="text-xl font-bold text-navy tabular-nums">₹{order.totalAmount.toFixed(2)}</span>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-2">

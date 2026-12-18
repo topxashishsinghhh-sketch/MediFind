@@ -68,6 +68,9 @@ struct Prescription {
     std::string doctorName;
     std::string notes;
     std::string filePath;
+    std::string fileName;
+    std::string mimeType;
+    std::string fileData; // base64-encoded medical file stored in SQLite
     bool consentGiven = false;
     std::string consentTimestamp;
     std::string status = "pending"; // pending, approved, rejected
@@ -87,6 +90,9 @@ struct Prescription {
             {"doctorName", doctorName},
             {"notes", notes},
             {"filePath", filePath},
+            {"fileName", fileName},
+            {"mimeType", mimeType},
+            {"hasFile", !fileData.empty()},
             {"consentGiven", consentGiven},
             {"consentTimestamp", consentTimestamp},
             {"status", status},

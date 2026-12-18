@@ -13,8 +13,8 @@ export default function ProductArtwork({ product, size = 'md' }: ProductArtworkP
 
   if (hasRealImage) {
     return (
-      <div className={`${sizeClass} bg-navy-50 rounded-lg overflow-hidden flex items-center justify-center border border-navy-100`}>
-        <img src={product.imageUrl} alt={product.name} className="max-h-full max-w-full object-contain p-2" />
+      <div className={`${sizeClass} bg-soft-grey rounded-lg overflow-hidden flex items-center justify-center border border-navy-200`}>
+        <img src={product.imageUrl} alt={product.name} className="w-full h-full object-contain p-1" />
       </div>
     );
   }

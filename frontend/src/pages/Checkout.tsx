@@ -370,8 +370,8 @@ export default function Checkout() {
                 {submitting
                   ? 'Reserving Batches & Processing...'
                   : paymentMethod === 'cod'
-                  ? `Place Order ($${total.toFixed(2)})`
-                  : `Authorize & Pay $${total.toFixed(2)}`}
+                  ? `Place Order (₹${total.toFixed(2)})`
+                  : `Authorize & Pay ₹${total.toFixed(2)}`}
               </button>
             </div>
           )}
@@ -391,7 +391,7 @@ export default function Checkout() {
                     {p.name} × {item.quantity}
                   </span>
                   <span className="tabular-nums font-medium text-navy">
-                    ${(getActivePrice(p) * item.quantity).toFixed(2)}
+                    ₹{(getActivePrice(p) * item.quantity).toFixed(2)}
                   </span>
                 </div>
               );
@@ -399,7 +399,7 @@ export default function Checkout() {
           </div>
           <div className="border-t border-navy-100 pt-3 flex justify-between items-baseline">
             <span className="text-xs font-bold text-navy">Total</span>
-            <span className="text-lg font-bold text-navy tabular-nums">${total.toFixed(2)}</span>
+            <span className="text-lg font-bold text-navy tabular-nums">₹{total.toFixed(2)}</span>
           </div>
         </aside>
       </div>

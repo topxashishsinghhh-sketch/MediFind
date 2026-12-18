@@ -109,7 +109,7 @@ export default function Cart() {
                       <p className="text-xs text-navy-500">{product.brand}</p>
                     </div>
                     <span className="text-sm font-bold text-navy tabular-nums">
-                      ${(price * item.quantity).toFixed(2)}
+                      ₹{(price * item.quantity).toFixed(2)}
                     </span>
                   </div>
 
@@ -162,7 +162,7 @@ export default function Cart() {
           <div className="space-y-2.5 text-sm border-b border-navy-100 pb-4">
             <div className="flex justify-between text-navy-600">
               <span>Subtotal ({itemCount} items)</span>
-              <span className="tabular-nums font-medium text-navy">${subtotal.toFixed(2)}</span>
+              <span className="tabular-nums font-medium text-navy">₹{subtotal.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-navy-600">
               <span>Dispatch &amp; Handling</span>
@@ -172,7 +172,7 @@ export default function Cart() {
 
           <div className="flex justify-between items-baseline">
             <span className="text-sm font-bold text-navy">Estimated Total</span>
-            <span className="text-xl font-bold text-navy tabular-nums">${subtotal.toFixed(2)}</span>
+            <span className="text-xl font-bold text-navy tabular-nums">₹{subtotal.toFixed(2)}</span>
           </div>
 
           <button

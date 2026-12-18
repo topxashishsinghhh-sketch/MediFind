@@ -55,7 +55,10 @@ public:
     int submitPrescription(int customerId, const std::string& doctorName,
                            const std::string& notes, const std::string& filePath,
                            bool consentGiven, const std::vector<PrescriptionItem>& items,
-                           std::string& outError);
+                           std::string& outError,
+                           const std::string& fileName = "",
+                           const std::string& mimeType = "",
+                           const std::string& fileData = "");
 
     std::optional<Prescription> getPrescription(int id);
     std::vector<Prescription> listForCustomer(int customerId);

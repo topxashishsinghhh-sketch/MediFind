@@ -285,7 +285,7 @@ export default function Home() {
 
                     <div className="mt-auto pt-3 border-t border-navy-100 flex items-center justify-between gap-2">
                       <span className="text-base font-bold text-navy tabular-nums">
-                        ${price.toFixed(2)}
+                        ₹{price.toFixed(2)}
                       </span>
                       <button
                         onClick={() => handleAdd(p)}

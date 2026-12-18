@@ -32,76 +32,123 @@ void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
 void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService);
 
 static void seedSampleData(ProductService& productService, BatchService& batchService) {
-    // Medicines
+    // Expanded Medicine Bank (INR pricing + realistic 2D packaging artwork)
     int p1 = productService.createProduct(
-        "Paracetamol 500mg", "MediCare", ProductCategory::Medicine,
-        "MediCare Pharmaceuticals", "500mg", "Tablet (Pack of 15)", false,
-        "Fast-acting analgesic and antipyretic for headache, fever, and mild body pain.", "");
+        "Paracetamol 500mg", "DoloCare", ProductCategory::Medicine,
+        "MicroLabs India", "500mg", "Tablet (Strip of 15)", false,
+        "Fast-acting analgesic and antipyretic for fever, headache, and mild body pain.",
+        "/images/products/blister-tablet.svg");
     int p2 = productService.createProduct(
-        "Amoxicillin 250mg", "PharmaCo", ProductCategory::Medicine,
+        "Amoxicillin 250mg", "MoxClin", ProductCategory::Medicine,
         "PharmaCo Labs", "250mg", "Capsule (Strip of 10)", true,
-        "Broad-spectrum penicillin antibiotic for bacterial infections. Dispensed with valid prescription.", "");
+        "Broad-spectrum penicillin antibiotic for bacterial infections. Dispensed with valid prescription.",
+        "/images/products/rx-bottle.svg");
     int p3 = productService.createProduct(
-        "Omeprazole 20mg", "GutHealth", ProductCategory::Medicine,
+        "Omeprazole 20mg", "Omezil", ProductCategory::Medicine,
         "GutHealth Pharma", "20mg", "Delayed-Release Capsule", false,
-        "Proton pump inhibitor for gastroesophageal reflux and acid indigestion.", "");
+        "Proton pump inhibitor for acid reflux, heartburn, and gastroesophageal discomfort.",
+        "/images/products/rx-bottle.svg");
     int p4 = productService.createProduct(
-        "Ibuprofen 400mg", "PainAway", ProductCategory::Medicine,
+        "Ibuprofen 400mg", "Brufenil", ProductCategory::Medicine,
         "PainAway Inc", "400mg", "Film-Coated Tablet", false,
-        "NSAID indicated for inflammatory pain, dental ache, and muscle sprains.", "");
+        "NSAID indicated for inflammatory pain, dental ache, and muscle sprains.",
+        "/images/products/blister-tablet.svg");
     int p5 = productService.createProduct(
         "Cetirizine 10mg", "AllerFree", ProductCategory::Medicine,
-        "AllerFree Labs", "10mg", "Tablet (Pack of 10)", false,
-        "Second-generation non-drowsy antihistamine for seasonal allergic rhinitis.", "");
-
-    // Healthcare products
+        "AllerFree Labs", "10mg", "Tablet (Strip of 10)", false,
+        "Second-generation non-drowsy antihistamine for seasonal allergic rhinitis and sneezing.",
+        "/images/products/blister-tablet.svg");
     int p6 = productService.createProduct(
-        "Vitamin C 1000mg + Zinc", "HealthPlus", ProductCategory::Healthcare,
-        "HealthPlus Nutrition", "1000mg", "Effervescent Tablet", false,
-        "Daily immune support antioxidant formula with bioavailable zinc.", "");
+        "Metformin 500mg SR", "GlycoCare", ProductCategory::Medicine,
+        "USV Pharma", "500mg", "Sustained-Release Tablet", true,
+        "First-line oral antihyperglycemic medication for Type 2 diabetes management. Rx required.",
+        "/images/products/blister-tablet.svg");
     int p7 = productService.createProduct(
-        "Digital Blood Pressure Monitor", "MediTech", ProductCategory::Healthcare,
-        "MediTech Devices", "Arm Cuff", "Medical Device", false,
-        "Clinically validated upper-arm oscillometric monitor with irregular heartbeat detection.", "");
+        "Atorvastatin 10mg", "LipidGuard", ProductCategory::Medicine,
+        "CardioHealth Labs", "10mg", "Tablet (Strip of 15)", true,
+        "HMG-CoA reductase inhibitor for cholesterol and lipid profile management. Rx required.",
+        "/images/products/blister-tablet.svg");
     int p8 = productService.createProduct(
-        "Daily Multivitamin Complex", "DailyWell", ProductCategory::Healthcare,
-        "DailyWell Health", "24 Nutrients", "Softgel", false,
-        "Balanced micronutrient blend supporting energy metabolism and bone density.", "");
+        "Azithromycin 500mg", "AzithroMed", ProductCategory::Medicine,
+        "CiplaCare", "500mg", "Tablet (Pack of 5)", true,
+        "Macrolide antibiotic for respiratory and throat infections. Strictly dispensed with Rx.",
+        "/images/products/blister-tablet.svg");
+
+    // Healthcare Devices, First Aid & Daily Nutrition
     int p9 = productService.createProduct(
+        "Vitamin C 1000mg + Zinc", "NutriVital", ProductCategory::Healthcare,
+        "HealthPlus Nutrition", "1000mg", "Effervescent Tablet", false,
+        "Daily immune support antioxidant formula. Recommended task: 1 tablet dissolved in 200ml water post-breakfast.",
+        "/images/products/nutrition-jar.svg");
+    int p10 = productService.createProduct(
+        "Digital Blood Pressure Monitor", "MediTech", ProductCategory::Healthcare,
+        "MediTech Devices", "Upper-Arm Cuff", "Medical Device", false,
+        "Clinically validated oscillometric BP monitor with irregular heartbeat detection. Daily task: measure seated at 8 AM.",
+        "/images/products/bp-monitor.svg");
+    int p11 = productService.createProduct(
+        "Daily Multivitamin & Mineral", "DailyWell", ProductCategory::Healthcare,
+        "DailyWell Health", "24 Nutrients", "Softgel Bottle", false,
+        "Balanced B-complex, Vitamin D3, Iron, and Zinc blend. Daily task: 1 softgel with lunch for energy metabolism.",
+        "/images/products/nutrition-jar.svg");
+    int p12 = productService.createProduct(
         "Comprehensive First Aid Kit", "SafeCare", ProductCategory::Healthcare,
         "SafeCare Supplies", "85-Piece", "Travel Case", false,
-        "Sterile dressings, antiseptic swabs, compression bandages, and trauma shears.", "");
-    int p10 = productService.createProduct(
+        "Sterile gauze dressings, antiseptic wipes, crepe bandages, and trauma shears for home & travel.",
+        "/images/products/first-aid-kit.svg");
+    int p13 = productService.createProduct(
         "Infrared Forehead Thermometer", "MediTech", ProductCategory::Healthcare,
         "MediTech Devices", "Non-Contact", "Medical Device", false,
-        "1-second clinical infrared temperature readout with fever alert backlight.", "");
+        "1-second clinical infrared temperature readout with fever alert backlight.",
+        "/images/products/thermometer.svg");
+    int p14 = productService.createProduct(
+        "Fingertip Pulse Oximeter", "OxiCheck", ProductCategory::Healthcare,
+        "MediTech Devices", "SpO2 + PR", "Medical Device", false,
+        "Dual-wavelength LED oximeter for blood oxygen saturation and pulse rate monitoring.",
+        "/images/products/oximeter.svg");
+    int p15 = productService.createProduct(
+        "Omega-3 Fish Oil 1000mg", "NutriVital", ProductCategory::Healthcare,
+        "HealthPlus Nutrition", "EPA 180 / DHA 120", "Softgel Bottle", false,
+        "Purified heart and joint health omega-3 fatty acids. Daily task: 1 softgel after dinner.",
+        "/images/products/nutrition-jar.svg");
+    int p16 = productService.createProduct(
+        "ORS Electrolyte Hydration Pack", "HydraMed", ProductCategory::Healthcare,
+        "SafeCare Supplies", "21.8g × 10", "Oral Powder", false,
+        "WHO-formula oral rehydration salts for rapid electrolyte recovery. Daily task: sip 1L during heat/fatigue.",
+        "/images/products/blister-tablet.svg");
 
-    // FEFO batches (earliest expiry allocated first)
-    batchService.createBatch(p1, "2025-01-01", "2027-06-01", 2.00, 4.99, 150, 101);
-    batchService.createBatch(p1, "2025-03-01", "2028-02-01", 2.10, 5.29, 200, 102);
+    // FEFO Batches in INR (₹)
+    batchService.createBatch(p1, "2025-01-01", "2027-06-01", 18.00, 45.00, 150, 101);
+    batchService.createBatch(p1, "2025-03-01", "2028-02-01", 19.00, 48.00, 200, 102);
 
-    batchService.createBatch(p2, "2025-02-01", "2027-03-15", 10.00, 18.99, 80, 103);
-    batchService.createBatch(p2, "2025-04-01", "2028-01-01", 10.50, 18.99, 120, 104);
+    batchService.createBatch(p2, "2025-02-01", "2027-03-15", 82.00, 145.00, 80, 103);
+    batchService.createBatch(p2, "2025-04-01", "2028-01-01", 85.00, 145.00, 120, 104);
 
-    batchService.createBatch(p3, "2025-01-15", "2027-09-01", 5.00, 14.50, 100, 105);
-    batchService.createBatch(p3, "2025-05-01", "2028-06-01", 5.20, 14.50, 90, 106);
+    batchService.createBatch(p3, "2025-01-15", "2027-09-01", 60.00, 120.00, 100, 105);
+    batchService.createBatch(p3, "2025-05-01", "2028-06-01", 62.00, 120.00, 90, 106);
 
     // Ibuprofen: low-stock batch (5 units) + fresh batch
-    batchService.createBatch(p4, "2025-02-15", "2027-08-01", 3.00, 7.99, 5, 107);
-    batchService.createBatch(p4, "2025-06-01", "2028-03-01", 3.10, 7.99, 200, 108);
+    batchService.createBatch(p4, "2025-02-15", "2027-08-01", 32.00, 65.00, 5, 107);
+    batchService.createBatch(p4, "2025-06-01", "2028-03-01", 34.00, 65.00, 200, 108);
 
-    // Cetirizine: near-expiry batch (within 90 days of Dec 2026) + fresh batch
-    batchService.createBatch(p5, "2025-01-01", "2027-01-20", 2.50, 6.25, 60, 109);
-    batchService.createBatch(p5, "2025-07-01", "2028-09-01", 2.60, 6.25, 100, 110);
+    // Cetirizine: near-expiry batch + fresh batch
+    batchService.createBatch(p5, "2025-01-01", "2027-01-20", 25.00, 55.00, 60, 109);
+    batchService.createBatch(p5, "2025-07-01", "2028-09-01", 26.00, 55.00, 100, 110);
 
-    // Healthcare batches
-    batchService.createBatch(p6, "2025-03-01", "2028-03-01", 6.00, 12.50, 200, 111);
-    batchService.createBatch(p7, "2025-04-01", "2029-04-01", 30.00, 45.00, 50, 112);
-    batchService.createBatch(p8, "2025-05-01", "2028-05-01", 8.00, 15.99, 150, 113);
-    batchService.createBatch(p9, "2025-06-01", "2029-06-01", 15.00, 25.00, 80, 114);
-    batchService.createBatch(p10, "2025-07-01", "2028-07-01", 18.00, 29.00, 120, 115);
+    batchService.createBatch(p6, "2025-04-01", "2028-04-01", 48.00, 95.00, 140, 111);
+    batchService.createBatch(p7, "2025-05-01", "2028-05-01", 72.00, 135.00, 110, 112);
+    batchService.createBatch(p8, "2025-06-01", "2028-01-15", 65.00, 118.00, 90, 113);
 
-    std::cout << "[seed] Sample products and FEFO batches seeded into SQLite\n";
+    // Healthcare & Nutrition batches
+    batchService.createBatch(p9, "2025-03-01", "2028-03-01", 160.00, 299.00, 200, 114);
+    batchService.createBatch(p10, "2025-04-01", "2029-04-01", 1650.00, 2499.00, 50, 115);
+    batchService.createBatch(p11, "2025-05-01", "2028-05-01", 240.00, 449.00, 150, 116);
+    batchService.createBatch(p12, "2025-06-01", "2029-06-01", 420.00, 699.00, 80, 117);
+    batchService.createBatch(p13, "2025-07-01", "2028-07-01", 780.00, 1299.00, 120, 118);
+    batchService.createBatch(p14, "2025-07-15", "2029-01-01", 620.00, 999.00, 75, 119);
+    batchService.createBatch(p15, "2025-08-01", "2028-08-01", 310.00, 549.00, 130, 120);
+    batchService.createBatch(p16, "2025-08-15", "2027-11-01", 95.00, 180.00, 160, 121);
+
+    std::cout << "[seed] Expanded Medicine Bank, Devices & Nutrition seeded in SQLite (INR)\n";
 }
 
 int main() {
@@ -179,10 +226,13 @@ int main() {
                 custOpt->id(),
                 "Dr. Elena Vance, MD",
                 "Take 1 capsule every 8 hours after meals for up to 7 days.",
-                "rx_demo_amoxicillin.pdf",
+                "rx_demo_amoxicillin.txt",
                 true,
                 {item},
-                rxErr);
+                rxErr,
+                "rx_demo_amoxicillin.txt",
+                "text/plain",
+                "TUVESUZJTkQgQ0xJTklDQUwgUFJFU0NSSVBUSU9OCkRvY3RvcjogRHIuIEVsZW5hIFZhbmNlLCBNRApQYXRpZW50OiBBYXJhdiBTaGFybWEKTWVkaWNhdGlvbjogQW1veGljaWxsaW4gMjUwbWcKQ29uc2VudDogRXhwbGljaXRseSBncmFudGVk");
             if (rxId > 0) {
                 if (auto empOpt = userRepo.findByEmail("employee@medifind.demo")) {
                     rxService.reviewPrescription(rxId, true, empOpt->id(), "Verified dosage schedule");

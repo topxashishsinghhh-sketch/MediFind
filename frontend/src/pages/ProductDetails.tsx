@@ -160,7 +160,7 @@ export default function ProductDetails() {
                 </p>
               </div>
               <div className="text-2xl font-bold text-navy tabular-nums">
-                ${activePrice.toFixed(2)}
+                ₹{activePrice.toFixed(2)}
               </div>
             </div>
 
@@ -247,7 +247,7 @@ export default function ProductDetails() {
                           {b.availableStock} <span className="text-navy-500">/ {b.physicalQuantity}</span>
                         </td>
                         <td className="px-4 py-2.5 font-semibold tabular-nums text-navy">
-                          ${b.sellingPrice.toFixed(2)}
+                          ₹{b.sellingPrice.toFixed(2)}
                         </td>
                         <td className="px-4 py-2.5">
                           {b.isExpired ? (

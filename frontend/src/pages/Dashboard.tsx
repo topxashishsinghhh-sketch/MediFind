@@ -104,6 +104,22 @@ export default function Dashboard() {
     }
   };
 
+  const openRxFile = async (rxId: number) => {
+    setError(null);
+    const res = await prescriptionApi.getFile(rxId);
+    if (res.error || !res.data) {
+      setError(res.error || 'No medical file attached.');
+      return;
+    }
+    const dataUrl = `data:${res.data.mimeType};base64,${res.data.fileData}`;
+    const win = window.open();
+    if (win) {
+      win.document.write(
+        `<title>${res.data.fileName}</title><iframe src="${dataUrl}" style="border:0;width:100%;height:100vh;"></iframe>`
+      );
+    }
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -197,8 +213,8 @@ export default function Dashboard() {
             { label: 'Active SKUs', value: stats.productCount },
             { label: 'Total Orders', value: stats.orderCount },
             { label: 'Active Queue', value: stats.activeOrders },
-            { label: 'Inventory Value', value: `$${stats.inventoryValue.toFixed(0)}` },
-            { label: 'Revenue (Paid)', value: `$${stats.revenue.toFixed(2)}` },
+            { label: 'Inventory Value', value: `₹${stats.inventoryValue.toFixed(0)}` },
+            { label: 'Revenue (Paid)', value: `₹${stats.revenue.toFixed(2)}` },
             { label: 'Urgent Alerts', value: stats.expiryAlertCount + stats.lowStockAlertCount },
           ].map((kpi) => (
             <div key={kpi.label} className="bg-white rounded-xl border border-navy-200 p-4">
@@ -290,7 +306,7 @@ export default function Dashboard() {
                     <td className="px-4 py-2.5 text-navy-600">User #{o.customerId}</td>
                     <td className="px-4 py-2.5 capitalize font-medium text-navy">{o.status}</td>
                     <td className="px-4 py-2.5 capitalize text-navy-600">{o.paymentStatus}</td>
-                    <td className="px-4 py-2.5 font-semibold tabular-nums">${o.totalAmount.toFixed(2)}</td>
+                    <td className="px-4 py-2.5 font-semibold tabular-nums">₹{o.totalAmount.toFixed(2)}</td>
                     <td className="px-4 py-2.5 space-x-2">
                       {o.status === 'paid' && (
                         <button
@@ -355,6 +371,14 @@ export default function Dashboard() {
                     <td className="px-4 py-2.5 font-mono text-emerald-700">{rx.consentGiven ? 'Yes' : 'No'}</td>
                     <td className="px-4 py-2.5 capitalize font-medium text-navy">{rx.status}</td>
                     <td className="px-4 py-2.5 space-x-2">
+                      {rx.hasFile && (
+                        <button
+                          onClick={() => openRxFile(rx.id)}
+                          className="px-2.5 py-1 rounded border border-navy-200 text-navy font-medium hover:border-teal cursor-pointer"
+                        >
+                          View File
+                        </button>
+                      )}
                       {rx.status === 'pending' && (
                         <>
                           <button
@@ -490,7 +514,7 @@ export default function Dashboard() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-navy-500 mb-1">Purchase Price ($)</label>
+                <label className="block text-[11px] text-navy-500 mb-1">Purchase Price (₹)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -501,7 +525,7 @@ export default function Dashboard() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-navy-500 mb-1">Selling Price ($)</label>
+                <label className="block text-[11px] text-navy-500 mb-1">Selling Price (₹)</label>
                 <input
                   type="number"
                   step="0.01"

@@ -40,7 +40,14 @@ void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService) {
             std::string doctorName = payload.value("doctorName", "");
             std::string notes = payload.value("notes", "");
             std::string filePath = payload.value("filePath", "");
+            std::string fileName = payload.value("fileName", "");
+            std::string mimeType = payload.value("mimeType", "");
+            std::string fileData = payload.value("fileData", "");
             bool consentGiven = payload.value("consentGiven", false);
+
+            if (fileData.size() > 3 * 1024 * 1024) {
+                return errorResponse(400, "Medical file exceeds 2 MB upload limit");
+            }
 
             std::vector<PrescriptionItem> items;
             if (payload.contains("items") && payload["items"].is_array()) {
@@ -57,7 +64,8 @@ void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService) {
 
             std::string err;
             int id = rxService.submitPrescription(
-                ctx.auth->user.id(), doctorName, notes, filePath, consentGiven, items, err);
+                ctx.auth->user.id(), doctorName, notes, filePath, consentGiven, items, err,
+                fileName, mimeType, fileData);
             if (id < 0) {
                 return errorResponse(400, err);
             }
@@ -112,6 +120,38 @@ void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService) {
                 return errorResponse(400, res.error);
             }
             return jsonResponse(200, res.toJson());
+        }
+    );
+
+    // GET /api/prescriptions/<int>/file (Owner or Staff/Admin; returns stored medical file metadata + base64 data)
+    CROW_ROUTE(app, "/api/prescriptions/<int>/file").methods(crow::HTTPMethod::Get)(
+        [&](const crow::request& req, int rxId) {
+            auto& ctx = app.get_context<AuthMiddleware>(req);
+            crow::response errRes;
+            if (!requireAuthenticated(ctx, errRes)) return errRes;
+
+            auto opt = rxService.getPrescription(rxId);
+            if (!opt.has_value()) return errorResponse(404, "Prescription not found");
+
+            const User& caller = ctx.auth->user;
+            if (opt->customerId != caller.id() &&
+                caller.role != UserRole::Employee &&
+                caller.role != UserRole::Admin) {
+                return errorResponse(403, "Access denied");
+            }
+            if (!opt->consentGiven) {
+                return errorResponse(403, "Patient consent is required to access this medical file");
+            }
+            if (opt->fileData.empty()) {
+                return errorResponse(404, "No medical file attached to this prescription");
+            }
+
+            return jsonResponse(200, json{
+                {"prescriptionId", opt->id},
+                {"fileName", opt->fileName.empty() ? opt->filePath : opt->fileName},
+                {"mimeType", opt->mimeType.empty() ? "application/octet-stream" : opt->mimeType},
+                {"fileData", opt->fileData}
+            });
         }
     );
 }

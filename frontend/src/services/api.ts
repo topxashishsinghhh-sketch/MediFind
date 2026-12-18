@@ -129,6 +129,9 @@ export interface Prescription {
   doctorName: string;
   notes: string;
   filePath: string;
+  fileName?: string;
+  mimeType?: string;
+  hasFile?: boolean;
   consentGiven: boolean;
   consentTimestamp: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -311,6 +314,9 @@ export const prescriptionApi = {
     doctorName: string;
     notes: string;
     filePath: string;
+    fileName?: string;
+    mimeType?: string;
+    fileData?: string;
     consentGiven: boolean;
     items: { productId: number; dosePerIntake: number; intakesPerDay: number; maxDays: number }[];
   }) => api.post<{ id: number; prescription: Prescription; message: string }>('/prescriptions', data),
@@ -318,4 +324,8 @@ export const prescriptionApi = {
     api.post<{ message: string }>(`/prescriptions/${id}/review`, { status, decisionReason }),
   calculateSupply: (id: number, productId: number, days: number) =>
     api.post<SupplyCalculation>(`/prescriptions/${id}/calculate-supply`, { productId, days }),
+  getFile: (id: number) =>
+    api.get<{ prescriptionId: number; fileName: string; mimeType: string; fileData: string }>(
+      `/prescriptions/${id}/file`
+    ),
 };

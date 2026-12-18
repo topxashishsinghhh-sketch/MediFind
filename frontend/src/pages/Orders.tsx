@@ -118,7 +118,7 @@ export default function Orders() {
                   </div>
 
                   <div className="text-right">
-                    <div className="text-base font-bold text-navy tabular-nums">${order.totalAmount.toFixed(2)}</div>
+                    <div className="text-base font-bold text-navy tabular-nums">₹{order.totalAmount.toFixed(2)}</div>
                     <div className="text-[11px] font-mono text-navy-500 capitalize">
                       Payment: {order.paymentStatus}
                     </div>
@@ -154,7 +154,7 @@ export default function Orders() {
                           Product #{it.productId} × {it.quantity}{' '}
                           <span className="font-mono text-navy-500">(Batch #{it.batchId})</span>
                         </span>
-                        <span className="tabular-nums font-medium">${it.totalPrice.toFixed(2)}</span>
+                        <span className="tabular-nums font-medium">₹{it.totalPrice.toFixed(2)}</span>
                       </div>
                     ))}
                   </div>

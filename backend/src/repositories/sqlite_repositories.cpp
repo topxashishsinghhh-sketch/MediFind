@@ -705,20 +705,24 @@ int SqlitePrescriptionRepository::create(Prescription rx) {
     db.runInTransaction([&]() {
         SqliteStmt stmt(db.handle(),
             "INSERT INTO prescriptions(customer_id, order_id, doctor_name, notes, file_path, "
-            "consent_given, consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at) "
-            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+            "file_name, mime_type, file_data, consent_given, consent_timestamp, status, "
+            "reviewer_id, decision_reason, created_at, reviewed_at) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
         stmt.bindInt(1, rx.customerId);
         stmt.bindInt(2, rx.orderId);
         stmt.bindText(3, rx.doctorName);
         stmt.bindText(4, rx.notes);
         stmt.bindText(5, rx.filePath);
-        stmt.bindInt(6, rx.consentGiven ? 1 : 0);
-        stmt.bindText(7, rx.consentTimestamp);
-        stmt.bindText(8, rx.status);
-        stmt.bindInt(9, rx.reviewerId);
-        stmt.bindText(10, rx.decisionReason);
-        stmt.bindText(11, rx.createdAt);
-        stmt.bindText(12, rx.reviewedAt);
+        stmt.bindText(6, rx.fileName);
+        stmt.bindText(7, rx.mimeType.empty() ? "application/octet-stream" : rx.mimeType);
+        stmt.bindText(8, rx.fileData);
+        stmt.bindInt(9, rx.consentGiven ? 1 : 0);
+        stmt.bindText(10, rx.consentTimestamp);
+        stmt.bindText(11, rx.status);
+        stmt.bindInt(12, rx.reviewerId);
+        stmt.bindText(13, rx.decisionReason);
+        stmt.bindText(14, rx.createdAt);
+        stmt.bindText(15, rx.reviewedAt);
         stmt.exec();
         createdId = db.lastInsertRowId();
 
@@ -740,8 +744,8 @@ int SqlitePrescriptionRepository::create(Prescription rx) {
 std::optional<Prescription> SqlitePrescriptionRepository::findById(int id) {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
-        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
-        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, file_name, mime_type, file_data, "
+        "consent_given, consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
         "FROM prescriptions WHERE id = ?;");
     stmt.bindInt(1, id);
     if (!stmt.step()) return std::nullopt;
@@ -752,13 +756,16 @@ std::optional<Prescription> SqlitePrescriptionRepository::findById(int id) {
     rx.doctorName = stmt.colText(3);
     rx.notes = stmt.colText(4);
     rx.filePath = stmt.colText(5);
-    rx.consentGiven = stmt.colInt(6) != 0;
-    rx.consentTimestamp = stmt.colText(7);
-    rx.status = stmt.colText(8);
-    rx.reviewerId = stmt.colInt(9);
-    rx.decisionReason = stmt.colText(10);
-    rx.createdAt = stmt.colText(11);
-    rx.reviewedAt = stmt.colText(12);
+    rx.fileName = stmt.colText(6);
+    rx.mimeType = stmt.colText(7);
+    rx.fileData = stmt.colText(8);
+    rx.consentGiven = stmt.colInt(9) != 0;
+    rx.consentTimestamp = stmt.colText(10);
+    rx.status = stmt.colText(11);
+    rx.reviewerId = stmt.colInt(12);
+    rx.decisionReason = stmt.colText(13);
+    rx.createdAt = stmt.colText(14);
+    rx.reviewedAt = stmt.colText(15);
     rx.items = loadItems(rx.id);
     return rx;
 }
@@ -766,8 +773,8 @@ std::optional<Prescription> SqlitePrescriptionRepository::findById(int id) {
 std::vector<Prescription> SqlitePrescriptionRepository::findByCustomer(int customerId) {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     SqliteStmt stmt(db.handle(),
-        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
-        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, file_name, mime_type, file_data, "
+        "consent_given, consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
         "FROM prescriptions WHERE customer_id = ? ORDER BY id DESC;");
     stmt.bindInt(1, customerId);
     std::vector<Prescription> result;
@@ -779,13 +786,16 @@ std::vector<Prescription> SqlitePrescriptionRepository::findByCustomer(int custo
         rx.doctorName = stmt.colText(3);
         rx.notes = stmt.colText(4);
         rx.filePath = stmt.colText(5);
-        rx.consentGiven = stmt.colInt(6) != 0;
-        rx.consentTimestamp = stmt.colText(7);
-        rx.status = stmt.colText(8);
-        rx.reviewerId = stmt.colInt(9);
-        rx.decisionReason = stmt.colText(10);
-        rx.createdAt = stmt.colText(11);
-        rx.reviewedAt = stmt.colText(12);
+        rx.fileName = stmt.colText(6);
+        rx.mimeType = stmt.colText(7);
+        rx.fileData = stmt.colText(8);
+        rx.consentGiven = stmt.colInt(9) != 0;
+        rx.consentTimestamp = stmt.colText(10);
+        rx.status = stmt.colText(11);
+        rx.reviewerId = stmt.colInt(12);
+        rx.decisionReason = stmt.colText(13);
+        rx.createdAt = stmt.colText(14);
+        rx.reviewedAt = stmt.colText(15);
         result.push_back(std::move(rx));
     }
     for (auto& rx : result) {
@@ -797,8 +807,8 @@ std::vector<Prescription> SqlitePrescriptionRepository::findByCustomer(int custo
 std::vector<Prescription> SqlitePrescriptionRepository::findAll(const std::string& statusFilter) {
     std::lock_guard<std::recursive_mutex> lock(db.mutex());
     std::string sql =
-        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, consent_given, "
-        "consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
+        "SELECT id, customer_id, order_id, doctor_name, notes, file_path, file_name, mime_type, file_data, "
+        "consent_given, consent_timestamp, status, reviewer_id, decision_reason, created_at, reviewed_at "
         "FROM prescriptions ";
     if (!statusFilter.empty()) {
         sql += "WHERE status = ? ";
@@ -818,13 +828,16 @@ std::vector<Prescription> SqlitePrescriptionRepository::findAll(const std::strin
         rx.doctorName = stmt.colText(3);
         rx.notes = stmt.colText(4);
         rx.filePath = stmt.colText(5);
-        rx.consentGiven = stmt.colInt(6) != 0;
-        rx.consentTimestamp = stmt.colText(7);
-        rx.status = stmt.colText(8);
-        rx.reviewerId = stmt.colInt(9);
-        rx.decisionReason = stmt.colText(10);
-        rx.createdAt = stmt.colText(11);
-        rx.reviewedAt = stmt.colText(12);
+        rx.fileName = stmt.colText(6);
+        rx.mimeType = stmt.colText(7);
+        rx.fileData = stmt.colText(8);
+        rx.consentGiven = stmt.colInt(9) != 0;
+        rx.consentTimestamp = stmt.colText(10);
+        rx.status = stmt.colText(11);
+        rx.reviewerId = stmt.colInt(12);
+        rx.decisionReason = stmt.colText(13);
+        rx.createdAt = stmt.colText(14);
+        rx.reviewedAt = stmt.colText(15);
         result.push_back(std::move(rx));
     }
     for (auto& rx : result) {

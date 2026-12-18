@@ -15,6 +15,7 @@ import OrderConfirmation from './pages/OrderConfirmation';
 import Orders from './pages/Orders';
 import Prescriptions from './pages/Prescriptions';
 import Dashboard from './pages/Dashboard';
+import SecurityPrivacy from './pages/SecurityPrivacy';
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/prescriptions" element={<Prescriptions />} />
                 <Route path="/operations" element={<Dashboard />} />
+                <Route path="/security-privacy" element={<SecurityPrivacy />} />
               </Routes>
             </main>
             <Footer />

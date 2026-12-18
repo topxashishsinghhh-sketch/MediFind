@@ -179,7 +179,7 @@ export default function Medicines() {
                 <p className="text-xs text-navy-600 line-clamp-2 mb-4">{product.description}</p>
 
                 <div className="mt-auto pt-3 border-t border-navy-100 flex items-center justify-between gap-2">
-                  <span className="text-base font-bold text-navy tabular-nums">${price.toFixed(2)}</span>
+                  <span className="text-base font-bold text-navy tabular-nums">₹{price.toFixed(2)}</span>
                   <div className="flex items-center gap-2">
                     <Link
                       to={`/products/${product.id}`}

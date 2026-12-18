@@ -33,7 +33,10 @@ void PrescriptionService::recordAudit(int userId, const std::string& action, int
 int PrescriptionService::submitPrescription(int customerId, const std::string& doctorName,
                                             const std::string& notes, const std::string& filePath,
                                             bool consentGiven, const std::vector<PrescriptionItem>& items,
-                                            std::string& outError) {
+                                            std::string& outError,
+                                            const std::string& fileName,
+                                            const std::string& mimeType,
+                                            const std::string& fileData) {
     if (!consentGiven) {
         outError = "Explicit patient consent is required to store and process a prescription.";
         return -1;
@@ -63,7 +66,10 @@ int PrescriptionService::submitPrescription(int customerId, const std::string& d
     rx.customerId = customerId;
     rx.doctorName = doctorName;
     rx.notes = notes;
-    rx.filePath = filePath;
+    rx.filePath = !fileName.empty() ? fileName : filePath;
+    rx.fileName = fileName;
+    rx.mimeType = mimeType;
+    rx.fileData = fileData;
     rx.consentGiven = true;
     rx.consentTimestamp = currentTimeIso();
     rx.status = "pending";
