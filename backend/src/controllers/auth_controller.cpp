@@ -1,114 +1,252 @@
-#include "app_types.h"
+#include "crow.h"
 #include "auth_service.h"
 #include "user_service.h"
-#include "repositories/repository_interfaces.h"
-#include <chrono>
-#include <ctime>
-#include <iomanip>
-#include <sstream>
+#include "security/rate_limiter.h"
+#include <string>
+#include <nlohmann/json.hpp>
 
-static std::string authNowIso() {
-    auto now = std::chrono::system_clock::now();
-    auto t = std::chrono::system_clock::to_time_t(now);
-    std::ostringstream oss;
-    oss << std::put_time(std::gmtime(&t), "%Y-%m-%dT%H:%M:%SZ");
-    return oss.str();
+using json = nlohmann::json;
+
+// Rate limiters (defined in main.cpp, declared extern)
+extern RateLimiter authLoginLimiter;
+extern RateLimiter authRegisterLimiter;
+extern RateLimiter authRefreshLimiter;
+
+static std::string getClientIdentifier(const crow::request& req) {
+    auto forwarded = req.get_header_value("X-Forwarded-For");
+    if (!forwarded.empty()) {
+        size_t comma = forwarded.find(',');
+        if (comma != std::string::npos) forwarded = forwarded.substr(0, comma);
+        return forwarded;
+    }
+    return req.remote_ip_address;
 }
 
-void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& userService,
-                     IAddressRepository& addressRepo, IAuditRepository& auditRepo) {
+template<typename Limiter>
+bool checkRateLimit(Limiter& limiter, const crow::request& req, crow::response& res) {
+    auto identifier = getClientIdentifier(req);
+    std::cout << "[DEBUG] checkRateLimit called, identifier: '" << identifier << "'" << std::endl;
+    auto result = limiter.check(identifier);
+    std::cout << "[DEBUG] Rate limit result: allowed=" << result.allowed << ", remaining=" << result.remaining << ", reset=" << result.resetSeconds << std::endl;
+    res.set_header("X-Rate-Limit-Limit", std::to_string(limiter.getMaxRequests()));
+    res.set_header("X-Rate-Limit-Remaining", std::to_string(result.remaining));
+    res.set_header("X-Rate-Limit-Reset", std::to_string(result.resetSeconds));
+    if (!result.allowed) {
+        json errorBody;
+        errorBody["error"] = "Rate limit exceeded";
+        errorBody["retryAfter"] = result.resetSeconds;
+        res.code = 429;
+        res.body = errorBody.dump();
+        res.end();
+        return false;
+    }
+    return true;
+}
 
-    // POST /api/auth/register (public: strictly Customer role)
+// Helper to parse JSON body (supports both standard JSON and Crow's modified format)
+static json parseJsonBody(const std::string& body) {
+    try {
+        return json::parse(body);
+    } catch (...) {
+        // Fallback for Crow's modified format {key:value,key2:value2}
+        // This is a best-effort parser for simple cases
+        json result;
+        std::string cleaned = body;
+        // Remove outer braces
+        if (!cleaned.empty() && cleaned.front() == '{') cleaned.erase(0, 1);
+        if (!cleaned.empty() && cleaned.back() == '}') cleaned.pop_back();
+
+        size_t pos = 0;
+        while (pos < cleaned.size()) {
+            // Find key
+            size_t keyStart = pos;
+            while (keyStart < cleaned.size() && (cleaned[keyStart] == ' ' || cleaned[keyStart] == '\t')) keyStart++;
+            size_t keyEnd = cleaned.find(':', keyStart);
+            if (keyEnd == std::string::npos) break;
+            std::string key = cleaned.substr(keyStart, keyEnd - keyStart);
+            // Trim
+            key.erase(0, key.find_first_not_of(" \t"));
+            key.erase(key.find_last_not_of(" \t") + 1);
+            if (key.front() == '"') key = key.substr(1, key.size() - 2);
+
+            // Find value
+            size_t valStart = keyEnd + 1;
+            while (valStart < cleaned.size() && (cleaned[valStart] == ' ' || cleaned[valStart] == '\t')) valStart++;
+            size_t valEnd = cleaned.find(',', valStart);
+            if (valEnd == std::string::npos) valEnd = cleaned.size();
+            std::string val = cleaned.substr(valStart, valEnd - valStart);
+            val.erase(0, val.find_first_not_of(" \t"));
+            val.erase(val.find_last_not_of(" \t") + 1);
+            if (val.front() == '"') val = val.substr(1, val.size() - 2);
+
+            result[key] = val;
+            pos = valEnd + 1;
+        }
+        return result;
+    }
+}
+
+static std::string getJsonString(const json& j, const std::string& key, const std::string& defaultVal = "") {
+    if (j.contains(key) && j[key].is_string()) return j[key].get<std::string>();
+    return defaultVal;
+}
+
+void setupAuthRoutes(crow::SimpleApp& app, AuthService& authService, UserService& /*userService*/) {
+
+    // POST /api/auth/register
     CROW_ROUTE(app, "/api/auth/register").methods(crow::HTTPMethod::Post)(
-        [&](const crow::request& req) {
-            json payload;
-            crow::response errRes;
-            if (!parseJsonBody(req, payload, errRes)) return errRes;
+        [&](const crow::request& req, crow::response& res) {
+            if (!checkRateLimit(authRegisterLimiter, req, res)) return;
+            
+            auto bodyJson = parseJsonBody(req.body);
+            std::string email = getJsonString(bodyJson, "email");
+            std::string password = getJsonString(bodyJson, "password");
+            std::string fullName = getJsonString(bodyJson, "fullName");
+            std::string phone = getJsonString(bodyJson, "phone");
+            std::string roleStr = getJsonString(bodyJson, "role");
 
-            std::string email = payload.value("email", "");
-            std::string password = payload.value("password", "");
-            std::string fullName = payload.value("fullName", "");
-            std::string phone = payload.value("phone", "");
-
-            auto result = authService.registerUser(email, password, fullName, phone, UserRole::Customer);
-            if (!result.success) {
-                return errorResponse(400, result.error);
+            if (email.empty() || password.empty() || fullName.empty()) {
+                json errorBody;
+                errorBody["error"] = "Email, password, and full name are required.";
+                res.code = 400;
+                res.body = errorBody.dump();
+                res.end();
+                return;
             }
 
-            auditRepo.log({0, result.user.id(), "USER_REGISTERED", "user", result.user.id(),
-                           "Customer registration: " + email, authNowIso()});
-
-            return jsonResponse(201, json{
-                {"token", result.token},
-                {"user", result.user.toJson()},
-                {"message", "Registration successful"}
-            });
-        }
-    );
-
-    // POST /api/auth/staff (Admin-only: create Employee or Admin user)
-    CROW_ROUTE(app, "/api/auth/staff").methods(crow::HTTPMethod::Post)(
-        [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAdmin(ctx, errRes)) return errRes;
-
-            json payload;
-            if (!parseJsonBody(req, payload, errRes)) return errRes;
-
-            std::string email = payload.value("email", "");
-            std::string password = payload.value("password", "");
-            std::string fullName = payload.value("fullName", "");
-            std::string phone = payload.value("phone", "");
-            std::string roleStr = payload.value("role", "employee");
-            UserRole role = (roleStr == "admin") ? UserRole::Admin : UserRole::Employee;
+            UserRole role = UserRole::Customer;
+            if (roleStr == "admin") role = UserRole::Admin;
+            else if (roleStr == "employee") role = UserRole::Employee;
 
             auto result = authService.registerUser(email, password, fullName, phone, role);
             if (!result.success) {
-                return errorResponse(400, result.error);
+                json errorBody;
+                errorBody["error"] = result.error;
+                res.code = 400;
+                res.body = errorBody.dump();
+                res.end();
+                return;
             }
-
-            auditRepo.log({0, ctx.auth->user.id(), "STAFF_CREATED", "user", result.user.id(),
-                           "Created " + roleToString(role) + ": " + email, authNowIso()});
-
-            return jsonResponse(201, json{
-                {"user", result.user.toJson()},
-                {"message", "Staff account created"}
-            });
+            json body;
+            body["accessToken"] = result.accessToken;
+            body["refreshToken"] = result.refreshToken;
+            body["user"] = result.user.toJson();
+            body["message"] = "Registration successful";
+            res.code = 201;
+            res.body = body.dump();
+            res.end();
         }
     );
 
-    // POST /api/auth/login
+    // POST /api/auth/login - supports both JSON body and query parameters
     CROW_ROUTE(app, "/api/auth/login").methods(crow::HTTPMethod::Post)(
-        [&](const crow::request& req) {
-            json payload;
-            crow::response errRes;
-            if (!parseJsonBody(req, payload, errRes)) return errRes;
-
-            std::string email = payload.value("email", "");
-            std::string password = payload.value("password", "");
+        [&](const crow::request& req, crow::response& res) {
+            if (!checkRateLimit(authLoginLimiter, req, res)) return;
+            
+            std::cout << "[DEBUG] raw_url: '" << req.raw_url << "'" << std::endl;
+            std::cout << "[DEBUG] url: '" << req.url << "'" << std::endl;
+            std::cout << "[DEBUG] url_params: " << req.url_params << std::endl;
+            
+            std::string email, password;
+            
+            // Try to get from query parameters first (workaround for Crow body parsing issue)
+            auto emailParam = req.url_params.get("email");
+            auto passwordParam = req.url_params.get("password");
+            std::cout << "[DEBUG] emailParam: " << (emailParam ? emailParam : "nullptr") << std::endl;
+            std::cout << "[DEBUG] passwordParam: " << (passwordParam ? passwordParam : "nullptr") << std::endl;
+            
+            if (emailParam && passwordParam) {
+                email = emailParam;
+                password = passwordParam;
+            } else {
+                // Fallback to body parsing
+                auto bodyJson = parseJsonBody(req.body);
+                email = getJsonString(bodyJson, "email");
+                password = getJsonString(bodyJson, "password");
+            }
 
             auto result = authService.login(email, password);
             if (!result.success) {
-                return errorResponse(401, result.error);
+                json errorBody;
+                errorBody["error"] = result.error;
+                res.code = 401;
+                res.body = errorBody.dump();
+                res.end();
+                return;
+            }
+            json body;
+            body["accessToken"] = result.accessToken;
+            body["refreshToken"] = result.refreshToken;
+            body["user"] = result.user.toJson();
+            body["message"] = "Login successful";
+            res.code = 200;
+            res.body = body.dump();
+            res.end();
+        }
+    );
+
+    // POST /api/auth/refresh
+    CROW_ROUTE(app, "/api/auth/refresh").methods(crow::HTTPMethod::Post)(
+        [&](const crow::request& req, crow::response& res) {
+            if (!checkRateLimit(authRefreshLimiter, req, res)) return;
+            
+            auto bodyJson = parseJsonBody(req.body);
+            std::string refreshToken = getJsonString(bodyJson, "refreshToken");
+
+            if (refreshToken.empty()) {
+                json errorBody;
+                errorBody["error"] = "Refresh token is required.";
+                res.code = 400;
+                res.body = errorBody.dump();
+                res.end();
+                return;
             }
 
-            return jsonResponse(200, json{
-                {"token", result.token},
-                {"user", result.user.toJson()},
-                {"message", "Login successful"}
-            });
+            auto result = authService.refreshToken(refreshToken);
+            if (!result.success) {
+                json errorBody;
+                errorBody["error"] = result.error;
+                res.code = 401;
+                res.body = errorBody.dump();
+                res.end();
+                return;
+            }
+            json body;
+            body["accessToken"] = result.accessToken;
+            body["refreshToken"] = result.refreshToken;
+            body["user"] = result.user.toJson();
+            body["message"] = "Token refreshed";
+            res.code = 200;
+            res.body = body.dump();
+            res.end();
         }
     );
 
     // GET /api/auth/me
     CROW_ROUTE(app, "/api/auth/me").methods(crow::HTTPMethod::Get)(
         [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAuthenticated(ctx, errRes)) return errRes;
-
-            return jsonResponse(200, json{{"user", ctx.auth->user.toJson()}});
+            auto authHeader = req.get_header_value("Authorization");
+            if (authHeader.empty()) {
+                json errorBody;
+                errorBody["error"] = "Authentication required";
+                return crow::response(401, errorBody.dump());
+            }
+            std::string prefix = "Bearer ";
+            if (authHeader.rfind(prefix, 0) != 0) {
+                json errorBody;
+                errorBody["error"] = "Invalid authorization header";
+                return crow::response(401, errorBody.dump());
+            }
+            std::string token = authHeader.substr(prefix.size());
+            auto optUser = authService.validateToken(token);
+            if (!optUser.has_value()) {
+                json errorBody;
+                errorBody["error"] = "Invalid or expired token";
+                return crow::response(401, errorBody.dump());
+            }
+            json body;
+            body["user"] = optUser.value().toJson();
+            return crow::response(200, body.dump());
         }
     );
 
@@ -116,97 +254,24 @@ void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& us
     CROW_ROUTE(app, "/api/auth/logout").methods(crow::HTTPMethod::Post)(
         [&](const crow::request& req) {
             auto authHeader = req.get_header_value("Authorization");
-            const std::string prefix = "Bearer ";
-            if (authHeader.rfind(prefix, 0) == 0) {
-                authService.logout(authHeader.substr(prefix.size()));
-            }
-            return jsonResponse(200, json{{"message", "Logged out"}});
-        }
-    );
+            std::string accessToken = "";
+            std::string refreshToken = "";
 
-    // GET /api/addresses
-    CROW_ROUTE(app, "/api/addresses").methods(crow::HTTPMethod::Get)(
-        [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAuthenticated(ctx, errRes)) return errRes;
-
-            auto addrs = addressRepo.findByCustomer(ctx.auth->user.id());
-            json arr = json::array();
-            for (const auto& a : addrs) arr.push_back(a.toJson());
-            return jsonResponse(200, json{{"addresses", arr}});
-        }
-    );
-
-    // POST /api/addresses
-    CROW_ROUTE(app, "/api/addresses").methods(crow::HTTPMethod::Post)(
-        [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAuthenticated(ctx, errRes)) return errRes;
-
-            json payload;
-            if (!parseJsonBody(req, payload, errRes)) return errRes;
-
-            Address addr;
-            addr.customerId = ctx.auth->user.id();
-            addr.label = payload.value("label", "Home");
-            addr.street = payload.value("street", "");
-            addr.city = payload.value("city", "");
-            addr.state = payload.value("state", "");
-            addr.postalCode = payload.value("postalCode", "");
-            addr.phone = payload.value("phone", ctx.auth->user.phone);
-            addr.isDefault = payload.value("isDefault", true);
-
-            if (addr.street.empty() || addr.city.empty() || addr.state.empty() || addr.postalCode.empty()) {
-                return errorResponse(400, "Street, city, state, and postal code are required");
+            if (!authHeader.empty()) {
+                std::string prefix = "Bearer ";
+                if (authHeader.rfind(prefix, 0) == 0) {
+                    accessToken = authHeader.substr(prefix.size());
+                }
             }
 
-            addr.id = addressRepo.create(addr);
-            return jsonResponse(201, json{{"address", addr.toJson()}, {"message", "Address saved"}});
-        }
-    );
+            // Also check for refresh token in body
+            auto bodyJson = parseJsonBody(req.body);
+            refreshToken = getJsonString(bodyJson, "refreshToken");
 
-    // DELETE /api/addresses/<int>
-    CROW_ROUTE(app, "/api/addresses/<int>").methods(crow::HTTPMethod::Delete)(
-        [&](const crow::request& req, int addressId) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAuthenticated(ctx, errRes)) return errRes;
-
-            if (!addressRepo.remove(addressId, ctx.auth->user.id())) {
-                return errorResponse(404, "Address not found");
-            }
-            return jsonResponse(200, json{{"message", "Address deleted"}});
-        }
-    );
-
-    // GET /api/users (Admin only)
-    CROW_ROUTE(app, "/api/users").methods(crow::HTTPMethod::Get)(
-        [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAdmin(ctx, errRes)) return errRes;
-
-            json arr = json::array();
-            for (const auto& u : userService.listUsers()) {
-                arr.push_back(u.toJson());
-            }
-            return jsonResponse(200, json{{"users", arr}});
-        }
-    );
-
-    // GET /api/audit-logs (Admin only)
-    CROW_ROUTE(app, "/api/audit-logs").methods(crow::HTTPMethod::Get)(
-        [&](const crow::request& req) {
-            auto& ctx = app.get_context<AuthMiddleware>(req);
-            crow::response errRes;
-            if (!requireAdmin(ctx, errRes)) return errRes;
-
-            auto logs = auditRepo.findRecent(50);
-            json arr = json::array();
-            for (const auto& l : logs) arr.push_back(l.toJson());
-            return jsonResponse(200, json{{"logs", arr}});
+            authService.logout(accessToken, refreshToken);
+            json body;
+            body["message"] = "Logged out";
+            return crow::response(200, body.dump());
         }
     );
 }

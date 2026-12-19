@@ -1,0 +1,51 @@
+# Build stage
+FROM gcc:13.2 AS builder
+
+WORKDIR /app
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    cmake \
+    make \
+    g++ \
+    libssl-dev \
+    libargon2-dev \
+    libsqlite3-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/ ./backend/
+
+RUN cd backend && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --config Release -j$(nproc)
+
+# Runtime stage
+FROM debian:bookworm-slim
+
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libssl3 \
+    libargon2-1 \
+    libsqlite3-0 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r medifind && useradd -r -g medifind medifind
+
+COPY --from=builder /app/backend/build/bin/medifind-server ./medifind-server
+
+# Data directory for SQLite persistence
+RUN mkdir -p /app/data && chown -R medifind:medifind /app
+
+USER medifind
+
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/api/health || exit 1
+
+CMD ["./medifind-server"]

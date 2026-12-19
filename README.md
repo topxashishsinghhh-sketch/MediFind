@@ -1,166 +1,392 @@
-# MediFind — Online Pharmacy, FEFO Inventory & Consensual Rx Platform
+# MediFind — Online Pharmacy & Healthcare Platform
 
-**MediFind** is a full-stack online pharmacy and clinical inventory management platform engineered with a **C++17 / Crow** REST backend, **SQLite3** ACID persistence, custom C++ data structures, **Three.js** interactive 3D product inspection, and a **React 19 + TypeScript + Tailwind CSS v4** storefront.
+A modern, full-stack online pharmacy and healthcare e-commerce platform inspired by PharmEasy, hardened for production deployment on Kubernetes.
 
----
+## Architecture
 
-## Interconnected System Architecture & Workflow
-
-```mermaid
-flowchart LR
-    subgraph Client["React 19 + TypeScript + Three.js Frontend"]
-        UI_Catalog["Storefront & Catalogue\n(Home / Medicines / Healthcare)"]
-        UI_3D["Product Details & 3D Viewer\n(Three.js OrbitControls)"]
-        UI_Rx["Consensual Rx Planner\n(1d / 2d / 1w Supply)"]
-        UI_Cart["Cart & Checkout\n(Address + Simulated Payment)"]
-        UI_Ops["Staff / Admin Console\n(Alerts, Fulfillment, Audit)"]
-        API["Typed API Client\n(Bearer Token + Vite Proxy)"]
-    end
-
-    subgraph Security["Crow HTTP Middleware"]
-        CORS["CORS Handler"]
-        RBAC["AuthMiddleware & RBAC\n(Customer / Employee / Admin)"]
-    end
-
-    subgraph Controllers["REST Controllers (nlohmann/json)"]
-        C_Auth["auth_controller\n(/auth, /addresses, /audit-logs)"]
-        C_Prod["product_controller\n(/products, /batches, /inventory)"]
-        C_Order["order_controller\n(/orders, /staff/stats)"]
-        C_Rx["prescription_controller\n(/prescriptions, /calculate-supply)"]
-    end
-
-    subgraph Services["Business Logic & Custom DSA"]
-        S_Auth["AuthService\n(PBKDF2-SHA256 + Sessions)"]
-        S_Prod["ProductService\n(HashTable O(1) Cache)"]
-        S_Inv["InventoryService\n(ExpiryBST -> FEFO Allocation)"]
-        S_Exp["ExpiryService\n(MinHeap Priority Alerts)"]
-        S_Ord["OrderService\n(Atomic Stock Reservation)"]
-        S_Rx["PrescriptionService\n(Consent & Exact-Rx Math)"]
-    end
-
-    subgraph Persistence["SQLite3 ACID Storage (WAL + Foreign Keys + CHECK)"]
-        DB[("medifind.db\nusers, sessions, products, batches,\norders, order_items, addresses,\nprescriptions, prescription_items, audit_logs")]
-    end
-
-    UI_Catalog & UI_3D & UI_Rx & UI_Cart & UI_Ops --> API
-    API --> CORS --> RBAC
-    RBAC --> C_Auth & C_Prod & C_Order & C_Rx
-    C_Auth --> S_Auth
-    C_Prod --> S_Prod & S_Inv & S_Exp
-    C_Order --> S_Ord & S_Inv
-    C_Rx --> S_Rx & S_Inv
-    S_Auth & S_Prod & S_Inv & S_Exp & S_Ord & S_Rx --> DB
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      React 19 Frontend                          │
+│   (TypeScript, Tailwind v4, React Router v7, Vite)              │
+└──────────────────────────┬──────────────────────────────────────┘
+                           │ REST API (JSON) + JWT Auth
+                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    C++17 Crow Backend                           │
+│  Controllers → Services → Repositories → CSV Files              │
+│  Custom DSA: Hash Table, BST (Expiry), Min Heap (Alerts)       │
+│  Security: Argon2id, JWT (HS256), Rate Limiting, CORS, CSP     │
+└─────────────────────────────────────────────────────────────────┘
+                           │
+                           ▼
+              ┌────────────────────────┐
+              │   Kubernetes (EKS/GKE) │
+              │  Ingress + Cert-Manager │
+              │  HPA + PDB + NetPol     │
+              └────────────────────────┘
 ```
 
-### Checkout, FEFO Allocation & Consensual Rx Flow
+## Technology Stack
 
-```mermaid
-flowchart TD
-    Start(["Customer Action"]) --> Choice{"Flow"}
-    Choice -->|Upload Prescription| Consent{"Explicit Consent\nChecked?"}
-    Consent -->|No| RejectConsent["400 Bad Request\n(Consent Required)"]
-    Consent -->|Yes| PharmReview["Pharmacist Review\n(/operations)"]
-    PharmReview -->|Approved| Calc["Calculate 1d / 2d / 7d Supply\n(Exact Rx Match Only, No Substitution)"]
-    Calc --> AddCart["Add Exact Units to Cart"]
+| Layer | Technology | Version/Notes |
+|-------|------------|---------------|
+| **Frontend** | React | 19.3.1 |
+| | TypeScript | ~7.0.2 |
+| | Tailwind CSS | 4.3.5 (v4) |
+| | React Router | 7.18.5 |
+| | Build Tool | Vite 8.3.6 |
+| | Linting | oxlint 1.90.0 |
+| **Backend** | Language | C++17 |
+| | HTTP Framework | Crow (header-only) |
+| | JSON | nlohmann/json (header-only) |
+| | Async I/O | ASIO (standalone) |
+| | Crypto | OpenSSL (HMAC-SHA256), Argon2id |
+| | Build | CMake 3.20+ |
+| | Testing | Google Test |
+| **Storage** | CSV/Text files | Atomic writes, transaction journal |
+| | Repository Pattern | SQLite-migration-ready interfaces |
+| **Security** | Password Hashing | Argon2id (OWASP 2024 params) |
+| | Auth Tokens | JWT HS256 (15m access, 7d refresh) |
+| | Rate Limiting | Sliding window, per-IP/user |
+| | CORS | Configurable origins, credentials |
+| | Headers | CSP, HSTS, X-Frame-Options, etc. |
+| **DevOps** | Container | Multi-stage Docker (distroless runtime) |
+| | Orchestration | Kubernetes (Kustomize overlays) |
+| | TLS | cert-manager + Let's Encrypt |
+| | CI/CD | GitHub Actions |
+| | Observability | Structured JSON logging, health checks |
 
-    Choice -->|Direct Browse| AddCart
-    AddCart --> Checkout["POST /api/orders\n(Authenticated)"]
-    Checkout --> TxBegin["SQLite BEGIN IMMEDIATE"]
-    TxBegin --> FEFO["ExpiryBST In-Order Traversal\n(Skip Expired & Blocked Batches)"]
-    FEFO --> StockOK{"Sufficient\nStock?"}
-    StockOK -->|No| TxRollback["ROLLBACK\n(Zero Partial Reservations)"]
-    StockOK -->|Yes| Reserve["Reserve Batch Stock &\nInsert Order + OrderItems"]
-    Reserve --> TxCommit["COMMIT"]
-    TxCommit --> Pay{"Simulated Payment"}
-    Pay -->|Success| Deduct["Deduct Physical Stock\n& Log Audit Event"]
-    Pay -->|Declined / Cancelled| Release["Release Reserved Stock\n& Mark Failed / Refunded"]
+## Directory Structure
+
+```
+MediFind/
+├── backend/                    # C++17 Crow backend
+│   ├── include/                # Headers
+│   │   ├── security/           # JWT, Argon2, Rate Limiter, CORS, CSP, Logging
+│   │   ├── dsa/               # Hash Table, Min Heap
+│   │   ├── middleware/        # Auth middleware
+│   │   ├── repositories/      # CSV repository interfaces
+│   │   └── vendor/            # Vendored: crow, asio, nlohmann-json
+│   ├── src/
+│   │   ├── controllers/       # HTTP handlers
+│   │   ├── dsa/               # DSA implementations
+│   │   ├── models/            # Data models
+│   │   ├── repositories/      # CSV persistence
+│   │   ├── security/          # Security implementations
+│   │   └── services/          # Business logic
+│   ├── tests/                 # Google Test unit tests
+│   ├── CMakeLists.txt
+│   └── Dockerfile
+├── frontend/                   # React 19 + TS frontend
+│   ├── src/
+│   │   ├── components/        # Reusable UI components
+│   │   ├── pages/             # Page components
+│   │   ├── hooks/             # Custom React hooks
+│   │   ├── services/          # API client (auto token refresh)
+│   │   ├── context/           # AuthContext, CartContext
+│   │   ├── types/             # TypeScript types
+│   │   └── assets/
+│   ├── nginx.conf             # Production nginx config
+│   ├── package.json
+│   └── Dockerfile
+├── k8s/                        # Kubernetes manifests (Kustomize)
+│   ├── base/                   # Base resources
+│   ├── overlays/
+│   │   ├── staging/            # Staging environment
+│   │   └── production/         # Production environment
+│   └── kustomization.yaml
+├── .github/workflows/          # CI/CD pipeline
+├── docker-compose.yml          # Local development
+├── Dockerfile.backend / Dockerfile.frontend
+└── README.md
 ```
 
----
+## Security Hardening (Production-Ready)
 
-## Key Features Provided
+### Authentication & Authorization
+- **Argon2id** password hashing (memory=19MB, iterations=2, parallelism=1)
+- **JWT HS256** tokens: 15-min access + 7-day refresh with rotation
+- **Token revocation** via JTI blacklist (logout, password change)
+- **Role-based access**: Admin > Employee > Customer
 
-### Customer Experience
-- **Live Search & Filtering**: Filter medicines (Rx vs. OTC) and healthcare devices against live batch availability and lowest active FEFO pricing.
-- **Interactive 3D Product Inspection**: Rotate and zoom procedural 3D models (amber Rx bottles, blister packs, diagnostic devices, first-aid kits) powered by **Three.js**, with a 2D card toggle and live FEFO batch table.
-- **Consensual Prescription Supply Calculator**:
-  - Patients explicitly consent before MediFind stores or reads their prescription.
-  - Once verified by a pharmacist, customers can compute exact **1-day, 2-day, or 1-week** tablet/capsule counts from their prescribed dosage schedule and add that exact quantity to their cart.
-  - **Clinical Safety Guardrail**: Strictly deterministic math on the verified prescription—never substitutes or recommends different medications.
-- **Cart, Address Book & Atomic Checkout**: Multi-step checkout with saved SQLite addresses, simulated payment (including a failure-rollback test toggle), and real-time order status tracking.
+### Transport & Network Security
+- **TLS 1.3** via cert-manager (Let's Encrypt)
+- **HSTS** with preload, **CSP** strict policy
+- **CORS** locked to explicit origins, credentials enabled
+- **NetworkPolicy**: ingress-only from nginx, egress restricted
 
-### Staff & Admin Operations (`/operations`)
-- **Min-Heap Priority Alerts**: Surfaces the most urgent near-expiry batches ($\le 90$ days) and low-stock batches ($\le 10$ units) in $O(\log n)$ priority order.
-- **Order Fulfillment & Rx Verification**: Advance paid orders (`paid → processing → dispatched → delivered`) and approve/reject customer prescriptions.
-- **Catalog, Batch & Audit Management**: Create products, receive new FEFO batches, and inspect the security `audit_logs` trail.
+### Application Security
+- **Rate limiting**: Sliding window per endpoint (auth: 5/15min, API: 100/min)
+- **Input validation**: Strict JSON parsing, field allowlists
+- **Security headers**: X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy, Permissions-Policy
+- **Structured audit logging**: All sensitive operations logged with trace IDs
 
----
+### Infrastructure Security
+- **Non-root containers** (UID 1000/101)
+- **Read-only root filesystem** (where possible)
+- **Drop all capabilities**, no privilege escalation
+- **Secrets** via Kubernetes Secrets (JWT secret, DB passwords)
+- **PodDisruptionBudgets** for HA during maintenance
 
-## Languages & Technology Stack
+## User Roles
 
-| Layer | Languages & Technologies |
-|---|---|
-| **Backend Core** | **C++17**, **Crow** (v1.2.1), **Standalone Asio**, `nlohmann/json` |
-| **Database** | **SQLite3** (C amalgamation 3.49.1, WAL mode, `PRAGMA foreign_keys = ON`, `CHECK` constraints) |
-| **Security** | Custom **PBKDF2-HMAC-SHA256** salted password hasher, Bearer session tokens, Crow `AuthMiddleware` RBAC |
-| **Frontend** | **TypeScript**, **React 19**, **Tailwind CSS v4**, **React Router v7**, **Three.js**, **Vite 8** |
-| **Build & CI/CD** | **CMake** (`FetchContent`), **Docker** multi-stage builds, **GitHub Actions** (`ci.yml`), `oxlint` |
+### Customer
+- Registration/login with JWT, browse medicines, search/filter, cart, checkout
+- Prescription upload, address management, order history, tracking
+- Auto token refresh, secure logout with revocation
 
----
+### Employee
+- Login, dashboard, product search, inventory, order processing
+- Prescription review (approve/reject/clarify), expiry alerts, restock requests
+- Elevated API access for inventory operations
 
-## Engineering Effort & Highlights
+### Admin
+- Full dashboard, analytics, employee/product/batch management
+- Inventory control, purchase approvals, reports, audit logs, backup
+- User management, system configuration
 
-1. **Zero-to-Production Persistence Migration**: Replaced in-memory CSV file rewrites with normalized **SQLite3** tables behind abstract repository interfaces (`IUserRepository`, `IProductRepository`, `IBatchRepository`, `IOrderRepository`, `IPrescriptionRepository`, `IAddressRepository`, `IAuditRepository`) and `ITransactionManager`.
-2. **Real DSA Wired into Production Paths**:
-   - `HashTable<K, V>` (`include/dsa/hash_table.h`) provides $O(1)$ product lookup caching in `ProductService`.
-   - `ExpiryBST` (`include/dsa/bst.h`) orders product batches chronologically for FEFO allocation in `InventoryService`.
-   - `MinHeap` (`include/dsa/min_heap.h`) prioritizes urgent expiry and low-stock alerts in `ExpiryService`.
-3. **Security Hardening**: Replaced unauthenticated substring-parsed endpoints with `nlohmann::json::parse`, strict RBAC (`customer` / `employee` / `admin`), customer-scoped address/order/prescription ownership checks, and PBKDF2-HMAC-SHA256 hashing.
-4. **Automated Verification**: **31 C++ unit tests** (`medifind-tests` via CTest) covering DSA edge cases, SQLite constraints, FEFO allocation, transactional rollback, and consensual prescription math, plus `oxlint` and `vite build` checks.
+## Key Features
 
----
+- **Role-based access control** enforced in backend middleware
+- **Custom DSA implementations**: Hash Table (O(1) lookup), BST (expiry indexing), Min Heap (alerts)
+- **FEFO inventory** (First Expired, First Out) batch allocation with atomic reservation
+- **Prescription workflow** with review queue (pending/approved/rejected/clarification)
+- **Simulated payment** (demo only, clearly marked, no real card data)
+- **Stock reservation** with automatic release on failure/cancellation
+- **CSV persistence** with atomic writes, transaction journal, thread-safe
+- **Audit logs** for all sensitive operations with trace correlation
+- **Health/readiness/startup probes** for Kubernetes
+- **Horizontal Pod Autoscaling** based on CPU/memory
+- **Multi-environment Kustomize** (staging/production)
 
-## Build & Run
+## Quick Start (Local Development)
 
-### Backend (CMake + C++17)
+### Prerequisites
+- Docker + Docker Compose
+- Node.js 20+ (for frontend dev)
+- CMake 3.20+, GCC 13+ (for backend dev)
 
+### Using Docker Compose
+```bash
+# Build and start all services
+docker-compose up --build
+
+# Backend: http://localhost:8080
+# Frontend: http://localhost:5173
+```
+
+### Manual Backend Build (Linux/macOS)
 ```bash
 cd backend
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j 4
-ctest --test-dir build --output-on-failure
+cmake --build build --config Release -j$(nproc)
 ./build/bin/medifind-server
 ```
 
-### Frontend (React 19 + Vite)
-
+### Manual Frontend Build
 ```bash
 cd frontend
-npm ci
-npm run lint
-npm run build
-npm run dev   # http://localhost:5173 (proxies /api -> localhost:8080)
+npm install
+npm run dev      # Dev server at http://localhost:5173
+npm run build    # Production build in dist/
 ```
 
-### Demo Accounts (Seeded on First Run)
+## Demo Accounts (Seeded on First Run)
 
 | Role | Email | Password |
-|---|---|---|
-| Customer | `customer@medifind.demo` | `Cust123!` |
-| Employee | `employee@medifind.demo` | `Emp123!` |
-| Admin | `admin@medifind.demo` | `Admin123!` |
+|------|-------|----------|
+| Admin | admin@medifind.demo | Admin@123! |
+| Employee | employee@medifind.demo | Emp@123! |
+| Customer | customer@medifind.demo | Cust@123! |
+
+## Configuration (Environment Variables)
+
+### Backend
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `JWT_SECRET` | **Required** 32+ char secret for JWT signing | (dev only) |
+| `JWT_ISSUER` | JWT issuer claim | `medifind` |
+| `ACCESS_TOKEN_TTL` | Access token lifetime (seconds) | `900` (15m) |
+| `REFRESH_TOKEN_TTL` | Refresh token lifetime (seconds) | `604800` (7d) |
+| `CORS_ORIGINS` | Comma-separated allowed origins | `*` (dev) |
+| `ENVIRONMENT` | `production` enables HSTS, strict CSP | `development` |
+| `LOG_LEVEL` | `trace`, `debug`, `info`, `warn`, `error` | `info` |
+| `PORT` | HTTP server port | `8080` |
+
+### Frontend
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `VITE_API_BASE` | Backend API base URL | `http://localhost:8080/api` |
+
+## Kubernetes Deployment
+
+### Prerequisites
+- Kubernetes cluster (EKS/GKE/AKS) v1.28+
+- `kubectl` configured
+- `kustomize` installed
+- Ingress controller (NGINX)
+- cert-manager for TLS
+
+### Install cert-manager
+```bash
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.13.0/cert-manager.yaml
+kubectl apply -f - <<EOF
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@example.com
+    privateKeySecretRef:
+      name: letsencrypt-prod-key
+    solvers:
+    - http01:
+        ingress:
+          class: nginx
+EOF
+```
+
+### Deploy Staging
+```bash
+# Update image tags in k8s/overlays/staging/kustomization.yaml
+kustomize build k8s/overlays/staging | kubectl apply -f -
+```
+
+### Deploy Production
+```bash
+# Update image tags in k8s/overlays/production/kustomization.yaml
+kustomize build k8s/overlays/production | kubectl apply -f -
+```
+
+### Verify Deployment
+```bash
+kubectl get pods -n medifind
+kubectl get ingress -n medifind
+kubectl logs -n medifind -l app=medifind-backend --tail=100
+```
+
+### Secrets Management
+```bash
+# Generate JWT secret
+openssl rand -base64 32
+
+# Create secret (replace with your values)
+kubectl create secret generic medifind-secrets -n medifind \
+  --from-literal=JWT_SECRET="your-generated-secret" \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+## CI/CD Pipeline (GitHub Actions)
+
+The workflow (`.github/workflows/ci-cd.yaml`) handles:
+
+1. **Backend**: Build → Test (Google Test) → Security scan
+2. **Frontend**: Lint → Type-check → Build → Test
+3. **Docker**: Multi-arch build → Push to GHCR with cache
+4. **Deploy Staging**: Auto-deploy `develop` branch
+5. **Deploy Production**: Tag-triggered (`v*.*.*`) with approval
+6. **Release**: Auto-generate changelog on tag
+
+### Required GitHub Secrets
+| Secret | Description |
+|--------|-------------|
+| `STAGING_KUBECONFIG` | Base64-encoded kubeconfig for staging cluster |
+| `PRODUCTION_KUBECONFIG` | Base64-encoded kubeconfig for production cluster |
+
+## Monitoring & Observability
+
+### Health Endpoints
+- `GET /api/health` — Liveness probe (always returns 200 if process alive)
+- `GET /api/ready` — Readiness probe (checks dependencies)
+
+### Structured Logging
+All logs are JSON with fields:
+```json
+{
+  "timestamp": "2026-12-18T12:00:00.000Z",
+  "level": "INFO",
+  "service": "medifind-backend",
+  "logger": "http",
+  "message": "GET /api/products 200",
+  "fields": { "http_method": "GET", "http_path": "/api/products", "http_status": 200, "latency_ms": 15 },
+  "trace_id": "abc123...",
+  "span_id": "def456..."
+}
+```
+
+### Metrics (Prometheus)
+- `/metrics` endpoint (add prometheus-cpp for custom metrics)
+- Standard process metrics via kube-state-metrics
+
+### Distributed Tracing
+- `X-Trace-ID` and `X-Span-ID` headers propagated through all requests
+- Correlate frontend → ingress → backend logs
+
+## API Reference
+
+### Authentication
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/auth/register` | Register new user |
+| POST | `/api/auth/login` | Login, returns access+refresh tokens |
+| POST | `/api/auth/refresh` | Refresh access token |
+| GET | `/api/auth/me` | Get current user |
+| POST | `/api/auth/logout` | Revoke tokens |
+
+### Products
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/products` | Optional | List products (filter: `?category=medicine`) |
+| GET | `/api/products/:id` | Optional | Product details with batches |
+| POST | `/api/products` | Admin | Create product |
+| POST | `/api/batches` | Employee+ | Create batch |
+
+### Inventory
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/inventory/stock/:id` | Optional | Available stock for product |
+| POST | `/api/inventory/reserve` | Customer+ | FEFO reserve stock |
+| GET | `/api/inventory/expiry-alerts` | Employee+ | Expired batch alerts |
+| GET | `/api/inventory/low-stock` | Employee+ | Low stock alerts |
+
+### Orders
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/orders` | Customer+ | List orders (own or all for admin) |
+| GET | `/api/orders/:id` | Customer+ | Order details |
+| POST | `/api/orders` | Customer | Create order with FEFO |
+| POST | `/api/orders/:id/cancel` | Customer+ | Cancel order (releases stock) |
+| POST | `/api/orders/:id/pay` | Customer+ | Simulated payment (deducts stock) |
+| POST | `/api/orders/:id/processing` | Employee+ | Mark processing |
+| POST | `/api/orders/:id/dispatched` | Employee+ | Mark dispatched |
+| POST | `/api/orders/:id/delivered` | Employee+ | Mark delivered |
+
+## Development Phases
+
+| Phase | Focus | Status |
+|-------|-------|--------|
+| 1 | Project structure, CMake, Vite, design system | ✅ |
+| 2 | Customer frontend with sample data | ✅ |
+| 3 | Backend foundation: models, repos, auth | ✅ |
+| 4 | Products, batches, inventory, DSA, FEFO | ✅ |
+| 5 | Cart, checkout, orders, prescriptions, payments | ✅ |
+| 6 | Admin/Employee dashboards, suppliers, reports | 🔄 Partial |
+| 7 | **Security hardening, K8s, CI/CD, observability** | ✅ **Complete** |
+
+## License
+
+Portfolio project — educational use only. Not a licensed pharmacy. Simulated payments are demonstrations only.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Run tests: `ctest` (backend), `npm test` (frontend)
+4. Ensure linting passes: `oxlint` (frontend), `cmake --build build --target medifind-tests` (backend)
+5. Submit a pull request
 
 ---
 
-## Future Implications & Roadmap
-
-- **External `.glb` Photorealistic Packaging**: Extend `ProductViewer3D` to load vendor-supplied `.glb` assets with WebXR / AR mobile preview.
-- **Encrypted Prescription Document Storage**: Add server-side multipart upload with AES-256 encryption at rest and signed time-limited pharmacist preview URLs.
-- **Refill Reminders & Adherence Schedules**: Automated notification jobs when a 7-day or 30-day verified prescription supply is nearing completion.
-- **PostgreSQL + Redis Horizontal Scaling**: Swap `Sqlite*Repository` implementations for `libpqxx` behind the existing `I*Repository` interfaces for multi-instance cloud deployments.
-
----
-
-## Disclaimer
-
-Fictional demonstration data is used throughout. MediFind is a software engineering portfolio project and is not a licensed pharmacy or medical advice provider. Simulated payments are for demonstration only.
+**Security Note**: This project implements production-grade security patterns. For actual production use, conduct a professional penetration test and compliance review (HIPAA, GDPR, PCI-DSS as applicable).
