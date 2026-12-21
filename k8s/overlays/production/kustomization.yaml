@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: medifind
+
+resources:
+  - ../../
+
+commonLabels:
+  app.kubernetes.io/environment: production
+
+# Production replicas
+replicas:
+  - name: medifind-backend
+    count: 5
+  - name: medifind-frontend
+    count: 3
+
+# Production images (set by CI/CD)
+images:
+  - name: medifind/backend
+    newTag: latest
+  - name: medifind/frontend
+    newTag: latest
+
+# Production config patches
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: medifind-backend-config
+        namespace: medifind
+      data:
+        LOG_LEVEL: "info"
+        ENVIRONMENT: "production"
+        CORS_ORIGINS: "https://medifind.example.com,https://www.medifind.example.com"
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: medifind-frontend-config
+        namespace: medifind
+      data:
+        VITE_API_BASE: "https://api.medifind.example.com/api"
+
+# Resource limits for production
+patchesStrategicMerge:
+  - backend-resources.yaml
+  - frontend-resources.yaml

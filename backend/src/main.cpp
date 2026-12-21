@@ -18,6 +18,9 @@
 #include "inventory_service.h"
 #include "repositories/product_repository.h"
 #include "repositories/order_repository.h"
+#include "repositories/sqlite_database.h"
+#include "repositories/sqlite_repositories.h"
+#include "prescription_service.h"
 #include "order_service.h"
 #include "security/jwt_handler.h"
 #include "security/rate_limiter.h"
@@ -28,6 +31,8 @@
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
+
+void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService);
 
 // Configuration from environment
 struct AppConfig {
@@ -178,45 +183,89 @@ void seedSampleData(ProductService& productService, BatchService& batchService) 
     int p1 = productService.createProduct(
         "Paracetamol 500mg", "MediCare", ProductCategory::Medicine,
         "MediCare Pharmaceuticals", "500mg", "Tablet", false,
-        "Pain relief and fever reduction medication.", "https://via.placeholder.com/150?text=Paracetamol");
+        "Pain relief and fever reduction medication.", "/images/products/blister-tablet.svg");
     int p2 = productService.createProduct(
         "Amoxicillin 250mg", "PharmaCo", ProductCategory::Medicine,
         "PharmaCo Labs", "250mg", "Capsule", true,
-        "Antibiotic for bacterial infections. Requires prescription.", "https://via.placeholder.com/150?text=Amoxicillin");
+        "Antibiotic for bacterial infections. Requires prescription.", "/images/products/rx-bottle.svg");
     int p3 = productService.createProduct(
         "Omeprazole 20mg", "GutHealth", ProductCategory::Medicine,
         "GutHealth Pharma", "20mg", "Tablet", false,
-        "Proton pump inhibitor for acid reflux.", "https://via.placeholder.com/150?text=Omeprazole");
+        "Proton pump inhibitor for acid reflux.", "/images/products/blister-tablet.svg");
     int p4 = productService.createProduct(
         "Ibuprofen 400mg", "PainAway", ProductCategory::Medicine,
         "PainAway Inc", "400mg", "Tablet", false,
-        "Non-steroidal anti-inflammatory drug for pain relief.", "https://via.placeholder.com/150?text=Ibuprofen");
+        "Non-steroidal anti-inflammatory drug for pain relief.", "/images/products/blister-tablet.svg");
     int p5 = productService.createProduct(
         "Cetirizine 10mg", "AllerFree", ProductCategory::Medicine,
         "AllerFree Labs", "10mg", "Tablet", false,
-        "Antihistamine for allergy relief.", "https://via.placeholder.com/150?text=Cetirizine");
+        "Antihistamine for allergy relief.", "/images/products/blister-tablet.svg");
 
     // Healthcare products
     int p6 = productService.createProduct(
         "Vitamin C 1000mg", "HealthPlus", ProductCategory::Healthcare,
         "HealthPlus Nutrition", "", "", false,
-        "Immune support supplement.", "https://via.placeholder.com/150?text=Vitamin+C");
+        "Immune support supplement.", "/images/products/nutrition-jar.svg");
     int p7 = productService.createProduct(
         "Digital Blood Pressure Monitor", "MediTech", ProductCategory::Healthcare,
         "MediTech Devices", "", "", false,
-        "Automatic digital blood pressure monitor.", "https://via.placeholder.com/150?text=BP+Monitor");
+        "Automatic digital blood pressure monitor.", "/images/products/bp-monitor.svg");
     int p8 = productService.createProduct(
         "Multivitamin Tablets", "DailyWell", ProductCategory::Healthcare,
         "DailyWell Health", "", "", false,
-        "Daily multivitamin supplement.", "https://via.placeholder.com/150?text=Multivitamin");
+        "Daily multivitamin supplement.", "/images/products/nutrition-jar.svg");
     int p9 = productService.createProduct(
         "First Aid Kit", "SafeCare", ProductCategory::Healthcare,
         "SafeCare Supplies", "", "", false,
-        "Comprehensive first aid kit for home and travel.", "https://via.placeholder.com/150?text=First+Aid");
+        "Comprehensive first aid kit for home and travel.", "/images/products/first-aid-kit.svg");
     int p10 = productService.createProduct(
         "Digital Thermometer", "MediTech", ProductCategory::Healthcare,
         "MediTech Devices", "", "", false,
-        "Digital infrared thermometer.", "https://via.placeholder.com/150?text=Thermometer");
+        "Digital infrared thermometer.", "/images/products/thermometer.svg");
+
+    // Additional medicines
+    int p11 = productService.createProduct(
+        "Aspirin 81mg", "MediCare", ProductCategory::Medicine,
+        "MediCare Pharmaceuticals", "81mg", "Tablet", false,
+        "Low-dose aspirin for heart health and pain relief.", "/images/products/blister-tablet.svg");
+    int p12 = productService.createProduct(
+        "Cough Syrup 100ml", "PharmaCo", ProductCategory::Medicine,
+        "PharmaCo Labs", "100ml", "Syrup", false,
+        "Cough suppressant and expectorant syrup.", "/images/products/rx-bottle.svg");
+    int p13 = productService.createProduct(
+        "Salbutamol Inhaler 100mcg", "LungCare", ProductCategory::Medicine,
+        "LungCare Pharma", "100mcg", "Inhaler", true,
+        "Bronchodilator inhaler for asthma relief. Requires prescription.", "/images/products/rx-bottle.svg");
+    int p14 = productService.createProduct(
+        "Loratadine 10mg", "AllerFree", ProductCategory::Medicine,
+        "AllerFree Labs", "10mg", "Tablet", false,
+        "Non-drowsy antihistamine for allergy relief.", "/images/products/blister-tablet.svg");
+    int p15 = productService.createProduct(
+        "Metformin 500mg", "SugarCare", ProductCategory::Medicine,
+        "SugarCare Pharma", "500mg", "Tablet", true,
+        "Oral diabetes medication. Requires prescription.", "/images/products/blister-tablet.svg");
+
+    // Additional healthcare products
+    int p16 = productService.createProduct(
+        "Adhesive Bandages 100pcs", "SafeCare", ProductCategory::Healthcare,
+        "SafeCare Supplies", "", "", false,
+        "Sterile adhesive bandages for minor cuts and wounds.", "/images/products/first-aid-kit.svg");
+    int p17 = productService.createProduct(
+        "Hand Sanitizer 500ml", "CleanCare", ProductCategory::Healthcare,
+        "CleanCare Hygiene", "", "", false,
+        "Alcohol-based hand sanitizer gel with moisturizer.", "/images/products/nutrition-jar.svg");
+    int p18 = productService.createProduct(
+        "Surgical Face Masks 50pcs", "MediTech", ProductCategory::Healthcare,
+        "MediTech Devices", "", "", false,
+        "3-ply disposable surgical face masks, breathable and comfortable.", "/images/products/first-aid-kit.svg");
+    int p19 = productService.createProduct(
+        "Glucose Test Strips 50pcs", "MediTech", ProductCategory::Healthcare,
+        "MediTech Devices", "", "", false,
+        "Blood glucose test strips compatible with standard glucometers.", "/images/products/oximeter.svg");
+    int p20 = productService.createProduct(
+        "Antiseptic Cream 30g", "SafeCare", ProductCategory::Medicine,
+        "SafeCare Supplies", "30g", "Cream", false,
+        "Antiseptic cream for minor skin infections and wounds.", "/images/products/blister-tablet.svg");
 
     // Batches for Paracetamol (p1) - FEFO test data
     batchService.createBatch(p1, "2025-01-01", "2027-06-01", 2.00, 4.99, 150, 101);
@@ -245,6 +294,20 @@ void seedSampleData(ProductService& productService, BatchService& batchService) 
     batchService.createBatch(p9, "2025-06-01", "2029-06-01", 15.00, 25.00, 80, 114);
     batchService.createBatch(p10, "2025-07-01", "2028-07-01", 5.00, 12.00, 120, 115);
 
+    // Batches for additional medicines
+    batchService.createBatch(p11, "2025-02-01", "2028-02-01", 1.50, 3.99, 300, 116);
+    batchService.createBatch(p12, "2025-03-01", "2027-03-01", 4.00, 8.50, 100, 117);
+    batchService.createBatch(p13, "2025-04-01", "2027-04-01", 12.00, 22.00, 60, 118);
+    batchService.createBatch(p14, "2025-05-01", "2028-05-01", 2.00, 5.25, 250, 119);
+    batchService.createBatch(p15, "2025-06-01", "2028-06-01", 3.50, 7.99, 180, 120);  // prescription required
+
+    // Batches for additional healthcare products
+    batchService.createBatch(p16, "2025-07-01", "2029-07-01", 8.00, 14.99, 200, 121);
+    batchService.createBatch(p17, "2025-08-01", "2028-08-01", 3.00, 6.50, 300, 122);
+    batchService.createBatch(p18, "2025-09-01", "2029-09-01", 12.00, 18.99, 150, 123);
+    batchService.createBatch(p19, "2025-10-01", "2028-10-01", 5.00, 9.99, 100, 124);
+    batchService.createBatch(p20, "2025-11-01", "2028-11-01", 4.50, 8.99, 120, 125);
+
     std::cout << "[seed] Sample products and batches created\n";
 }
 
@@ -271,16 +334,17 @@ int main() {
         {"port", config.port}
     });
 
+    // Repositories (SQLite)
     fs::create_directories("data");
-    log.info("main", "Data directory ready");
-
-    // Repositories (CSV for now)
-    UserRepository userRepo("data/users.csv");
-    ProductRepository productRepo("data/products.csv");
-    BatchRepository batchRepo("data/batches.csv");
-    OrderRepository orderRepo("data/orders.csv");
-    OrderItemRepository itemRepo("data/order_items.csv");
-    log.info("main", "Repositories initialized");
+    SqliteDatabase db("data/medifind.db");
+    SqliteUserRepository userRepo(db);
+    SqliteProductRepository productRepo(db);
+    SqliteBatchRepository batchRepo(db);
+    SqliteOrderRepository orderRepo(db);
+    SqliteOrderItemRepository itemRepo(db);
+    SqlitePrescriptionRepository prescriptionRepo(db);
+    SqliteAuditRepository auditRepo(db);
+    log.info("main", "SQLite repositories initialized");
 
     // JWT Handler
     JWTHandler jwtHandler(config.jwtSecret, config.jwtIssuer, config.accessTokenTTL, config.refreshTokenTTL);
@@ -293,6 +357,7 @@ int main() {
     BatchService batchService(batchRepo);
     InventoryService inventoryService(productRepo, batchRepo);
     OrderService orderService(orderRepo, itemRepo, batchRepo, productRepo, inventoryService);
+    PrescriptionService rxService(prescriptionRepo, productRepo, inventoryService, &auditRepo);
     log.info("main", "Services initialized");
 
     // Seed default users with strong passwords
@@ -353,6 +418,9 @@ int main() {
 
     // Order routes
     setupOrderRoutes(app, orderService);
+
+    // Prescription routes
+    setupPrescriptionRoutes(app, rxService);
 
     log.info("main", "MediFind backend starting", {
         {"address", "0.0.0.0"},

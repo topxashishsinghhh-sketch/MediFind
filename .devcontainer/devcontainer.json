@@ -1,0 +1,31 @@
+{
+  "name": "MediFind",
+  "dockerComposeFile": "docker-compose.dev.yml",
+  "service": "backend",
+  "workspaceFolder": "/workspaces/MediFind",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cpptools",
+        "twxs.cmake",
+        "vadimcn.vscode-lldb",
+        "bradlc.vscode-tailwindcss",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "ms-vscode.vscode-typescript-next",
+        "formulahendry.code-runner",
+        "ms-azuretools.vscode-docker"
+      ],
+      "settings": {
+        "cmake.configureOnOpen": true,
+        "cmake.buildDirectory": "${workspaceFolder}/backend/build",
+        "C_Cpp.default.cppStandard": "c++17",
+        "C_Cpp.default.intelliSenseMode": "linux-gcc-x64",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+  "forwardPorts": [8080, 5173],
+  "postCreateCommand": "cd /workspaces/MediFind && chmod +x .devcontainer/setup.sh && .devcontainer/setup.sh",
+  "remoteUser": "vscode"
+}

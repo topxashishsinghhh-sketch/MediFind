@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: medifind
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - rbac.yaml
+  - pvc.yaml
+  - backend-deployment.yaml
+  - frontend-deployment.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - network-policy.yaml
+
+commonLabels:
+  app.kubernetes.io/name: medifind
+  app.kubernetes.io/part-of: medifind-platform
+  app.kubernetes.io/managed-by: kustomize
+
+# Images will be set by CI/CD
+images:
+  - name: medifind/backend
+    newTag: latest
+  - name: medifind/frontend
+    newTag: latest

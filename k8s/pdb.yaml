@@ -1,0 +1,22 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: medifind-backend-pdb
+  namespace: medifind
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: medifind-backend
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: medifind-frontend-pdb
+  namespace: medifind
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: medifind-frontend

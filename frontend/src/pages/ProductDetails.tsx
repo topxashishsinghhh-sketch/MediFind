@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { productApi } from '../services/api';
-import type { ProductWithBatches, Batch } from '../services/api';
+import type { Product, ProductWithBatches, Batch } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
 import ProductViewer3D from '../components/ProductViewer3D';
+import { EcoBadge } from '../components/EcoBadge';
 import { AlertTriangleIcon, ShieldCheckIcon } from '../components/Icons';
 
 export default function ProductDetails() {
@@ -16,6 +17,7 @@ export default function ProductDetails() {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [recommendations, setRecommendations] = useState<Product[]>([]);
   const { addItem } = useCart();
 
   useEffect(() => {
@@ -28,6 +30,16 @@ export default function ProductDetails() {
         setError(res.error || 'Product not found');
       } else {
         setProduct(res.data);
+        const cat = res.data.category;
+        productApi.list({ category: cat }).then((catRes) => {
+          if (!mounted) return;
+          if (!catRes.error) {
+            const related = (catRes.data ?? [])
+              .filter((p) => p.id !== productId)
+              .slice(0, 4);
+            setRecommendations(related);
+          }
+        });
       }
       setLoading(false);
     });
@@ -173,6 +185,7 @@ export default function ProductDetails() {
               >
                 {inStock ? `${totalAvailable} units available` : 'Out of Stock'}
               </span>
+              <EcoBadge score={product.ecoScore ?? ((product.id * 37 + product.name.length * 7) % 101)} />
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
@@ -202,6 +215,12 @@ export default function ProductDetails() {
                 <dt className="text-navy-500 uppercase tracking-wider font-mono">Dosage Form</dt>
                 <dd className="text-navy font-semibold mt-1">{product.dosageForm || 'Unit'}</dd>
               </div>
+              {product.packaging && (
+                <div>
+                  <dt className="text-navy-500 uppercase tracking-wider font-mono">Packaging</dt>
+                  <dd className="text-navy font-semibold mt-1 capitalize">{product.packaging}</dd>
+                </div>
+              )}
             </dl>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -335,6 +354,46 @@ export default function ProductDetails() {
           </div>
         </div>
       </div>
+
+      {recommendations.length > 0 && (
+        <div className="bg-white rounded-xl border border-navy-200 p-6">
+          <h2 className="text-sm font-bold text-navy border-b border-navy-100 pb-2.5 mb-5">
+            Related Products
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {recommendations.map((p) => {
+              const stock = p.availableStock ?? 0;
+              const inStock = stock > 0;
+              const price = p.minPrice ?? 0;
+              return (
+                <div key={p.id} className="bg-white rounded-xl border border-navy-200 p-3 flex flex-col h-full">
+                  <Link to={`/products/${p.id}`} className="block mb-2">
+                    <ProductArtwork product={p} size="sm" />
+                  </Link>
+                  <Link to={`/products/${p.id}`} className="text-sm font-bold text-navy hover:text-teal-900 transition mb-1">
+                    {p.name}
+                  </Link>
+                  <p className="text-xs text-navy-500 mb-2">
+                    {p.brand} {p.strength ? `• ${p.strength}` : ''}
+                  </p>
+                  <div className="mt-auto pt-2 border-t border-navy-100 flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-navy tabular-nums">₹{price.toFixed(2)}</span>
+                    <button
+                      onClick={() => { addItem(p, 1); }}
+                      disabled={!inStock}
+                      className={`px-2.5 py-1 rounded text-[10px] font-semibold transition cursor-pointer disabled:opacity-40 ${
+                        inStock ? 'bg-teal text-white hover:bg-teal-900' : 'bg-rose-50 text-rose-600'
+                      }`}
+                    >
+                      {inStock ? 'Add' : 'Out'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

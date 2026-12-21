@@ -4,6 +4,7 @@ import { productApi } from '../services/api';
 import type { Product } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
+import { EcoBadge } from '../components/EcoBadge';
 import { SearchIcon } from '../components/Icons';
 
 type FilterMode = 'all' | 'otc' | 'rx' | 'extreme_rx';
@@ -183,6 +184,7 @@ export default function Medicines() {
                   >
                     {isExtreme ? 'Extreme • Doctor Rx Only' : product.prescriptionRequired ? 'Rx Required' : 'OTC'}
                   </span>
+                  <EcoBadge score={product.ecoScore ?? ((product.id * 37 + product.name.length * 7) % 101)} />
                   <span className={`text-[11px] font-mono tabular-nums ${inStock ? 'text-emerald-700' : 'text-rose-600'}`}>
                     {inStock ? `${stock} units` : 'Out of stock'}
                   </span>

@@ -1,0 +1,117 @@
+# Zero-cost pre-commit hooks for MediFind
+# Install: pip install pre-commit && pre-commit install
+# Run: pre-commit run --all-files
+
+repos:
+  # General file checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: debug-logger
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+
+  # C++ formatting with clang-format
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: clang-format
+        name: clang-format (C++)
+        entry: clang-format
+        args: ['-i', '-style=file']
+        types: [c++, c, h, hpp]
+        language: system
+        require_serial: true
+
+  # C++ static analysis with cppcheck (if available)
+  - repo: local
+    hooks:
+      - id: cppcheck
+        name: cppcheck (C++ static analysis)
+        entry: cppcheck
+        args:
+          - --enable=warning,style,performance,portability
+          - --std=c++17
+          - --suppress=missingIncludeSystem
+          - --suppress=unusedFunction
+          - --inline-suppr
+          - --quiet
+          - -Iinclude
+          - -Iinclude/vendor
+          - src/
+        language: system
+        types: [c++, c, h, hpp]
+        require_serial: true
+        verbose: true
+
+  # TypeScript/React linting with oxlint (fast, no config needed)
+  - repo: local
+    hooks:
+      - id: oxlint
+        name: oxlint (TypeScript/React)
+        entry: oxlint
+        args: ['--deny-warnings']
+        language: system
+        types: [typescript, tsx]
+        require_serial: true
+        verbose: true
+
+  # TypeScript type checking
+  - repo: local
+    hooks:
+      - id: tsc
+        name: TypeScript type check
+        entry: npx tsc --noEmit
+        language: system
+        types: [typescript, tsx]
+        pass_filenames: false
+        require_serial: true
+        verbose: true
+
+  # Markdown linting
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.41.0
+    hooks:
+      - id: markdownlint
+        args: ['--fix']
+        files: \.(md|markdown)$
+
+  # Dockerfile linting
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.12.0
+    hooks:
+      - id: hadolint
+        args: ['--failure-threshold=error']
+
+  # YAML linting
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        args: ['-c', '.yamllint.yaml']
+
+  # Secret detection (prevents committing secrets)
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.1
+    hooks:
+      - id: gitleaks
+        args: ['--verbose', '--no-git']
+
+  # Spell checking (optional, comment out if too noisy)
+  # - repo: https://github.com/crate-ci/typos
+  #   rev: v1.22.0
+  #   hooks:
+  #     - id: typos
+
+# Configuration for tools
+ci:
+  autofix_commit_msg: "chore: pre-commit auto-fixes"
+  autofix_prerequisites: ["uv"]
+  skip: [cppcheck]  # Skip slow checks in CI, run locally

@@ -22,6 +22,8 @@ export interface Product {
   imageUrl: string;
   isArchived: boolean;
   createdAt: string;
+  ecoScore?: number;
+  packaging?: 'recyclable' | 'biodegradable' | 'plastic-free' | 'minimal';
 }
 
 export interface Batch {
@@ -105,6 +107,21 @@ export interface ApiResponse<T> {
   data?: T;
   error?: string;
   message?: string;
+}
+
+export interface SupplyCalculation {
+  prescriptionId: number;
+  productId: number;
+  days: number;
+  productName: string;
+  dosePerIntake: number;
+  intakesPerDay: number;
+  maxDays: number;
+  unitsNeeded: number;
+  availableStock: number;
+  canFulfill: boolean;
+  success: boolean;
+  error?: string;
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://localhost:8080/api';
@@ -263,6 +280,16 @@ export const productApi = {
   },
   get: (id: number) => api.get<ProductWithBatches>(`/products/${id}`),
   search: (q: string) => api.get<Product[]>(`/products/search?q=${encodeURIComponent(q)}`),
+  create: (data: {
+    name: string; brand: string; category: 'medicine' | 'healthcare'; manufacturer: string;
+    strength: string; dosageForm: string; prescriptionRequired: boolean; description: string;
+    imageUrl: string; whereToUse?: string; howWhenToUse?: string; safeAgeGroup?: string;
+    restrictedAgeGroup?: string; restrictionLevel?: string;
+  }) => api.post<{ id: number; message: string }>('/products', data),
+  createBatch: (data: {
+    productId: number; manufacturingDate: string; expiryDate: string; purchasePrice: number;
+    sellingPrice: number; physicalQuantity: number; supplierId?: number;
+  }) => api.post<{ id: number; message: string }>('/batches', data),
 };
 
 export const cartApi = {
@@ -294,4 +321,16 @@ export const prescriptionApi = {
       body: form,
     });
   },
+  submit: (data: {
+    doctorName: string; notes: string; filePath: string; fileName?: string;
+    mimeType?: string; fileData?: string; consentGiven: boolean;
+    items: { productId: number; dosePerIntake: number; intakesPerDay: number; maxDays: number }[];
+  }) => api.post<{ id: number; prescription?: Prescription; message: string }>('/prescriptions', data),
+  getFile: (rxId: number) => api.get<{
+    prescriptionId: number; fileName: string; mimeType: string; fileData: string;
+  }>(`/prescriptions/${rxId}/file`),
+  calculateSupply: (rxId: number, productId: number, days: number) =>
+    api.post<SupplyCalculation>(`/prescriptions/${rxId}/calculate-supply`, { productId, days }),
+  review: (rxId: number, status: 'approved' | 'rejected', decisionReason: string) =>
+    api.post<{ message: string }>(`/prescriptions/${rxId}/review`, { status, decisionReason }),
 };

@@ -1,0 +1,62 @@
+# yamllint configuration for MediFind
+# Extends default config with project-specific rules
+
+extends: default
+
+rules:
+  # Line length - allow longer lines for readability
+  line-length:
+    max: 120
+    level: warning
+
+  # Indentation - 2 spaces for YAML
+  indentation:
+    spaces: 2
+    indent-sequences: true
+    level: error
+
+  # Trailing spaces
+  trailing-spaces: enable
+
+  # Empty lines
+  empty-lines:
+    max: 2
+    max-start: 0
+    max-end: 1
+
+  # Document start
+  document-start: disable
+
+  # Document end
+  document-end: disable
+
+  # Key ordering (alphabetical)
+  key-ordering: disable
+
+  # Brackets spacing
+  brackets:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+
+  # Braces spacing
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+
+  # Colons spacing
+  colons:
+    max-spaces-before: 0
+    max-spaces-after: 1
+
+  # Comments
+  comments:
+    min-spaces-from-content: 1
+
+  # Truthy values
+  truthy:
+    allowed-values: ['true', 'false', 'yes', 'no', 'on', 'off']
+
+  # For GitHub Actions workflow files
+  - id: line-length
+    files: \.github/workflows/.*\.ya?ml$
+    level: disable

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { orderApi, prescriptionApi, productApi, staffApi } from '../services/api';
 import type { AuditLog, InventoryAlert, Order, Prescription, Product, StaffStats } from '../services/api';
-import { AlertTriangleIcon } from '../components/Icons';
+import { AlertTriangleIcon, LeafIcon } from '../components/Icons';
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -216,12 +216,54 @@ export default function Dashboard() {
             { label: 'Inventory Value', value: `₹${stats.inventoryValue.toFixed(0)}` },
             { label: 'Revenue (Paid)', value: `₹${stats.revenue.toFixed(2)}` },
             { label: 'Urgent Alerts', value: stats.expiryAlertCount + stats.lowStockAlertCount },
+            {
+              label: 'Avg Eco Score',
+              value: products.length
+                ? Math.round(
+                    products.reduce((sum, p) => sum + (p.ecoScore ?? 50), 0) / products.length
+                  ).toString()
+                : '—',
+            },
           ].map((kpi) => (
             <div key={kpi.label} className="bg-white rounded-xl border border-navy-200 p-4">
               <div className="text-[11px] font-mono uppercase text-navy-500">{kpi.label}</div>
               <div className="text-2xl font-bold text-navy tabular-nums mt-1">{kpi.value}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Eco / Sustainability Summary */}
+      {products.length > 0 && (
+        <div className="bg-white rounded-xl border border-navy-200 p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+            <h2 className="text-sm font-bold text-navy flex items-center gap-2">
+              <LeafIcon className="w-4 h-4 text-emerald-600" />
+              Sustainable Packaging &amp; Eco Summary
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+            {[
+              { label: 'Recyclable', key: 'recyclable' },
+              { label: 'Biodegradable', key: 'biodegradable' },
+              { label: 'Plastic-Free', key: 'plastic-free' },
+              { label: 'Minimal', key: 'minimal' },
+              { label: 'Standard', key: 'standard' },
+              { label: 'Unspecified', key: 'unspecified' },
+            ].map((pkg) => {
+              const count = products.filter(
+                (p) => (p.packaging ?? 'unspecified') === pkg.key
+              ).length;
+              const pct = products.length ? Math.round((count / products.length) * 100) : 0;
+              return (
+                <div key={pkg.key} className="p-3 rounded-lg bg-soft-grey border border-navy-100">
+                  <div className="font-mono text-[10px] text-navy-500 uppercase">{pkg.label}</div>
+                  <div className="text-sm font-bold text-navy tabular-nums">{count}</div>
+                  <div className="text-[10px] text-navy-500">{pct}%</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -403,6 +445,27 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Admin Analytics */}
+      {isAdmin && (
+        <div className="bg-white rounded-xl border border-navy-200 p-5 mb-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-navy flex items-center gap-2">
+              <LeafIcon className="w-4 h-4 text-emerald-600" />
+              Sustainability & Operations Analytics
+            </h2>
+            <Link
+              to="/admin/analytics"
+              className="text-xs font-semibold text-teal-900 hover:underline"
+            >
+              View Dashboard →
+            </Link>
+          </div>
+          <p className="text-sm text-navy-600 mt-1">
+            View eco scores, packaging distribution, prescription queue, and order status metrics.
+          </p>
+        </div>
+      )}
 
       {/* Admin Catalog & Batch Forms */}
       {isAdmin && (

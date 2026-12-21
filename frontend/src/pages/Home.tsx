@@ -4,6 +4,7 @@ import { productApi } from '../services/api';
 import type { Product } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
+import { EcoBadge } from '../components/EcoBadge';
 import {
   ArrowRightIcon,
   ClockIcon,
@@ -267,6 +268,7 @@ export default function Home() {
                       >
                         {p.prescriptionRequired ? 'Rx Required' : 'OTC'}
                       </span>
+                      <EcoBadge score={p.ecoScore ?? ((p.id * 37 + p.name.length * 7) % 101)} />
                       <span
                         className={`text-[11px] font-mono tabular-nums ${
                           inStock ? 'text-emerald-700' : 'text-rose-600'

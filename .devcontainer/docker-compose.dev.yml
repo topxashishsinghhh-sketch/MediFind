@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile.backend
+      target: builder
+    volumes:
+      - ..:/workspaces/MediFind
+      - backend-build:/workspaces/MediFind/backend/build
+    working_dir: /workspaces/MediFind/backend
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=debug
+      - JWT_SECRET=dev-secret-change-in-production-min-32-chars-long
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    command: sleep infinity
+    user: vscode
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile.frontend
+      target: builder
+    volumes:
+      - ..:/workspaces/MediFind
+      - frontend-node-modules:/workspaces/MediFind/frontend/node_modules
+      - frontend-dist:/workspaces/MediFind/frontend/dist
+    working_dir: /workspaces/MediFind/frontend
+    environment:
+      - VITE_API_BASE=http://localhost:8080/api
+    ports:
+      - "5173:5173"
+    command: sleep infinity
+    user: node
+
+volumes:
+  backend-build:
+  frontend-node-modules:
+  frontend-dist:

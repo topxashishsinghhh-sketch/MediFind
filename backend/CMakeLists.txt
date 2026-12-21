@@ -23,6 +23,11 @@ endif()
 # Find dependencies
 find_package(OpenSSL REQUIRED)
 
+# SQLite3
+set(SQLITE3_INCLUDE_DIR "C:/msys64/msys64/mingw64/include")
+set(SQLITE3_LIBRARY_DIR "C:/msys64/msys64/mingw64/lib")
+set(SQLITE3_LIBRARIES sqlite3)
+
 # Use pkg-config for Argon2 (doesn't provide CMake config)
 find_program(PKG_CONFIG_EXECUTABLE pkg-config)
 if(PKG_CONFIG_EXECUTABLE)
@@ -64,6 +69,7 @@ include_directories(
     src
     ${OPENSSL_INCLUDE_DIR}
     ${ARGON2_INCLUDE_DIRS}
+    ${SQLITE3_INCLUDE_DIR}
 )
 
 # Source files
@@ -83,6 +89,8 @@ set(SERVER_SOURCES
     src/services/expiry_service.cpp
     src/repositories/csv_repository.cpp
     src/repositories/product_repository.cpp
+    src/repositories/sqlite_database.cpp
+    src/repositories/sqlite_repositories.cpp
     src/models/user.cpp
     src/models/product.cpp
     src/dsa/hash_table.cpp
@@ -99,6 +107,7 @@ add_executable(medifind-server ${SERVER_SOURCES})
 target_link_libraries(medifind-server
     ${OPENSSL_LIBRARIES}
     ${ARGON2_LIBRARIES}
+    ${SQLITE3_LIBRARIES}
     pthread
     ${CMAKE_DL_LIBS}
 )
@@ -106,6 +115,11 @@ target_link_libraries(medifind-server
 # Add library directories for Argon2
 if(ARGON2_LIBRARY_DIRS)
     target_link_directories(medifind-server PRIVATE ${ARGON2_LIBRARY_DIRS})
+endif()
+
+# Add library directories for SQLite3
+if(SQLITE3_LIBRARY_DIR)
+    target_link_directories(medifind-server PRIVATE ${SQLITE3_LIBRARY_DIR})
 endif()
 
 # Platform-specific libraries

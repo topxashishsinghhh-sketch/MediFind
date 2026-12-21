@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: medifind-backend-config
+  namespace: medifind
+data:
+  # Application configuration
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "info"
+  PORT: "8080"
+  JWT_ISSUER: "medifind"
+  ACCESS_TOKEN_TTL: "900"          # 15 minutes
+  REFRESH_TOKEN_TTL: "604800"      # 7 days
+  CORS_ORIGINS: "https://medifind.example.com,https://www.medifind.example.com"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: medifind-frontend-config
+  namespace: medifind
+data:
+  VITE_API_BASE: "https://api.medifind.example.com/api"

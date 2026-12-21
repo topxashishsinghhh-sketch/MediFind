@@ -1,0 +1,44 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: medifind
+
+resources:
+  - ../../
+
+commonLabels:
+  app.kubernetes.io/environment: staging
+
+# Staging-specific replicas (fewer)
+replicas:
+  - name: medifind-backend
+    count: 2
+  - name: medifind-frontend
+    count: 2
+
+# Staging images
+images:
+  - name: medifind/backend
+    newTag: develop
+  - name: medifind/frontend
+    newTag: develop
+
+# Staging config patches
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: medifind-backend-config
+        namespace: medifind
+      data:
+        LOG_LEVEL: "debug"
+        ENVIRONMENT: "staging"
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: medifind-frontend-config
+        namespace: medifind
+      data:
+        VITE_API_BASE: "https://api-staging.medifind.example.com/api"
