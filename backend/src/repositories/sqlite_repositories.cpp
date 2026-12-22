@@ -26,13 +26,23 @@ Product mapProduct(const SqliteStmt& stmt) {
     p.prescriptionRequired = stmt.colInt(7) != 0;
     p.description = stmt.colText(8);
     p.imageUrl = stmt.colText(9);
+    // Beneficiary information fields
     p.whereToUse = stmt.colText(10);
     p.howWhenToUse = stmt.colText(11);
     p.safeAgeGroup = stmt.colText(12);
     p.restrictedAgeGroup = stmt.colText(13);
     p.restrictionLevel = stmt.colText(14);
-    p.isArchived = stmt.colInt(15) != 0;
-    p.createdAt = stmt.colText(16);
+    p.suitableFor = stmt.colText(15);
+    p.contraindications = stmt.colText(16);
+    p.pregnancyCategory = stmt.colText(17);
+    p.lactationSafety = stmt.colText(18);
+    p.renalImpairment = stmt.colText(19);
+    p.hepaticImpairment = stmt.colText(20);
+    p.drugInteractions = stmt.colText(21);
+    p.sideEffects = stmt.colText(22);
+    p.storageInstructions = stmt.colText(23);
+    p.isArchived = stmt.colInt(24) != 0;
+    p.createdAt = stmt.colText(25);
     return p;
 }
 
@@ -197,7 +207,10 @@ std::optional<Product> SqliteProductRepository::findById(int id) {
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
         "prescription_required, description, image_url, where_to_use, how_when_to_use, "
-        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "safe_age_group, restricted_age_group, restriction_level, "
+        "suitable_for, contraindications, pregnancy_category, lactation_safety, "
+        "renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, "
+        "is_archived, created_at "
         "FROM products WHERE id = ?;");
     stmt.bindInt(1, id);
     if (stmt.step()) return mapProduct(stmt);
@@ -209,7 +222,10 @@ std::vector<Product> SqliteProductRepository::findAll() {
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
         "prescription_required, description, image_url, where_to_use, how_when_to_use, "
-        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "safe_age_group, restricted_age_group, restriction_level, "
+        "suitable_for, contraindications, pregnancy_category, lactation_safety, "
+        "renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, "
+        "is_archived, created_at "
         "FROM products ORDER BY id ASC;");
     std::vector<Product> result;
     while (stmt.step()) result.push_back(mapProduct(stmt));
@@ -221,7 +237,10 @@ std::vector<Product> SqliteProductRepository::findByCategory(ProductCategory cat
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
         "prescription_required, description, image_url, where_to_use, how_when_to_use, "
-        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "safe_age_group, restricted_age_group, restriction_level, "
+        "suitable_for, contraindications, pregnancy_category, lactation_safety, "
+        "renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, "
+        "is_archived, created_at "
         "FROM products WHERE category = ? AND is_archived = 0 ORDER BY id ASC;");
     stmt.bindText(1, categoryToString(category));
     std::vector<Product> result;
@@ -234,7 +253,10 @@ std::vector<Product> SqliteProductRepository::findArchived() {
     SqliteStmt stmt(db.handle(),
         "SELECT id, name, brand, category, manufacturer, strength, dosage_form, "
         "prescription_required, description, image_url, where_to_use, how_when_to_use, "
-        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at "
+        "safe_age_group, restricted_age_group, restriction_level, "
+        "suitable_for, contraindications, pregnancy_category, lactation_safety, "
+        "renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, "
+        "is_archived, created_at "
         "FROM products WHERE is_archived = 1 ORDER BY id ASC;");
     std::vector<Product> result;
     while (stmt.step()) result.push_back(mapProduct(stmt));
@@ -254,8 +276,11 @@ int SqliteProductRepository::create(Product item) {
     SqliteStmt stmt(db.handle(),
         "INSERT INTO products(name, brand, category, manufacturer, strength, dosage_form, "
         "prescription_required, description, image_url, where_to_use, how_when_to_use, "
-        "safe_age_group, restricted_age_group, restriction_level, is_archived, created_at) "
-        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+        "safe_age_group, restricted_age_group, restriction_level, "
+        "suitable_for, contraindications, pregnancy_category, lactation_safety, "
+        "renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, "
+        "is_archived, created_at) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
     stmt.bindText(1, item.name);
     stmt.bindText(2, item.brand);
     stmt.bindText(3, categoryToString(item.category));
@@ -270,8 +295,17 @@ int SqliteProductRepository::create(Product item) {
     stmt.bindText(12, item.safeAgeGroup);
     stmt.bindText(13, item.restrictedAgeGroup);
     stmt.bindText(14, item.restrictionLevel.empty() ? (item.prescriptionRequired ? "rx" : "otc") : item.restrictionLevel);
-    stmt.bindInt(15, item.isArchived ? 1 : 0);
-    stmt.bindText(16, item.createdAt);
+    stmt.bindText(15, item.suitableFor);
+    stmt.bindText(16, item.contraindications);
+    stmt.bindText(17, item.pregnancyCategory);
+    stmt.bindText(18, item.lactationSafety);
+    stmt.bindText(19, item.renalImpairment);
+    stmt.bindText(20, item.hepaticImpairment);
+    stmt.bindText(21, item.drugInteractions);
+    stmt.bindText(22, item.sideEffects);
+    stmt.bindText(23, item.storageInstructions);
+    stmt.bindInt(24, item.isArchived ? 1 : 0);
+    stmt.bindText(25, item.createdAt);
     stmt.exec();
     return db.lastInsertRowId();
 }
@@ -282,7 +316,10 @@ bool SqliteProductRepository::update(int id, const Product& item) {
         "UPDATE products SET name = ?, brand = ?, category = ?, manufacturer = ?, "
         "strength = ?, dosage_form = ?, prescription_required = ?, description = ?, "
         "image_url = ?, where_to_use = ?, how_when_to_use = ?, safe_age_group = ?, "
-        "restricted_age_group = ?, restriction_level = ?, is_archived = ? WHERE id = ?;");
+        "restricted_age_group = ?, restriction_level = ?, "
+        "suitable_for = ?, contraindications = ?, pregnancy_category = ?, lactation_safety = ?, "
+        "renal_impairment = ?, hepatic_impairment = ?, drug_interactions = ?, side_effects = ?, storage_instructions = ?, "
+        "is_archived = ? WHERE id = ?;");
     stmt.bindText(1, item.name);
     stmt.bindText(2, item.brand);
     stmt.bindText(3, categoryToString(item.category));
@@ -297,8 +334,17 @@ bool SqliteProductRepository::update(int id, const Product& item) {
     stmt.bindText(12, item.safeAgeGroup);
     stmt.bindText(13, item.restrictedAgeGroup);
     stmt.bindText(14, item.restrictionLevel.empty() ? (item.prescriptionRequired ? "rx" : "otc") : item.restrictionLevel);
-    stmt.bindInt(15, item.isArchived ? 1 : 0);
-    stmt.bindInt(16, id);
+    stmt.bindText(15, item.suitableFor);
+    stmt.bindText(16, item.contraindications);
+    stmt.bindText(17, item.pregnancyCategory);
+    stmt.bindText(18, item.lactationSafety);
+    stmt.bindText(19, item.renalImpairment);
+    stmt.bindText(20, item.hepaticImpairment);
+    stmt.bindText(21, item.drugInteractions);
+    stmt.bindText(22, item.sideEffects);
+    stmt.bindText(23, item.storageInstructions);
+    stmt.bindInt(24, item.isArchived ? 1 : 0);
+    stmt.bindInt(25, id);
     stmt.exec();
     return db.changes() > 0;
 }

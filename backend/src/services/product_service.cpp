@@ -50,7 +50,16 @@ int ProductService::createProduct(const std::string& name, const std::string& br
                                   const std::string& howWhenToUse,
                                   const std::string& safeAgeGroup,
                                   const std::string& restrictedAgeGroup,
-                                  const std::string& restrictionLevel) {
+                                  const std::string& restrictionLevel,
+                                  const std::string& suitableFor,
+                                  const std::string& contraindications,
+                                  const std::string& pregnancyCategory,
+                                  const std::string& lactationSafety,
+                                  const std::string& renalImpairment,
+                                  const std::string& hepaticImpairment,
+                                  const std::string& drugInteractions,
+                                  const std::string& sideEffects,
+                                  const std::string& storageInstructions) {
     if (name.empty() || brand.empty() || manufacturer.empty()) {
         return -1;
     }
@@ -73,8 +82,44 @@ int ProductService::createProduct(const std::string& name, const std::string& br
     p.safeAgeGroup = safeAgeGroup;
     p.restrictedAgeGroup = restrictedAgeGroup;
     p.restrictionLevel = restrictionLevel.empty() ? (prescriptionRequired ? "rx" : "otc") : restrictionLevel;
+    
+    // New beneficiary information fields
+    p.suitableFor = suitableFor;
+    p.contraindications = contraindications;
+    p.pregnancyCategory = pregnancyCategory;
+    p.lactationSafety = lactationSafety;
+    p.renalImpairment = renalImpairment;
+    p.hepaticImpairment = hepaticImpairment;
+    p.drugInteractions = drugInteractions;
+    p.sideEffects = sideEffects;
+    p.storageInstructions = storageInstructions;
+    
     p.isArchived = false;
     p.createdAt = currentTimeIso();
+
+    int id = productRepo.create(p);
+    p.setId(id);
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        productCache.insert(id, p);
+    }
+    return id;
+}
+
+int ProductService::createProduct(const Product& product) {
+    if (product.name.empty() || product.brand.empty() || product.manufacturer.empty()) {
+        return -1;
+    }
+    if (productRepo.existsByNameAndBrand(product.name, product.brand)) {
+        return -2;
+    }
+    Product p = product;
+    p.setId(0);
+    p.isArchived = false;
+    p.createdAt = currentTimeIso();
+    if (p.restrictionLevel.empty()) {
+        p.restrictionLevel = p.prescriptionRequired ? "rx" : "otc";
+    }
 
     int id = productRepo.create(p);
     p.setId(id);

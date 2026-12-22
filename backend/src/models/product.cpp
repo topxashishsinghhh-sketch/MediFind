@@ -57,6 +57,16 @@ json Product::toJson() const {
     j["safeAgeGroup"] = safeAgeGroup;
     j["restrictedAgeGroup"] = restrictedAgeGroup;
     j["restrictionLevel"] = restrictionLevel;
+    // Beneficiary information fields
+    j["suitableFor"] = suitableFor;
+    j["contraindications"] = contraindications;
+    j["pregnancyCategory"] = pregnancyCategory;
+    j["lactationSafety"] = lactationSafety;
+    j["renalImpairment"] = renalImpairment;
+    j["hepaticImpairment"] = hepaticImpairment;
+    j["drugInteractions"] = drugInteractions;
+    j["sideEffects"] = sideEffects;
+    j["storageInstructions"] = storageInstructions;
     j["isArchived"] = isArchived;
     j["createdAt"] = createdAt;
     return j;

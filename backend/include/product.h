@@ -37,11 +37,23 @@ public:
     bool prescriptionRequired;
     std::string description;
     std::string imageUrl;
-    std::string whereToUse;
-    std::string howWhenToUse;
-    std::string safeAgeGroup;
-    std::string restrictedAgeGroup;
-    std::string restrictionLevel; // "otc", "rx", "extreme_rx"
+    std::string whereToUse;          // Indications/therapeutic use
+    std::string howWhenToUse;        // Dosage & administration instructions
+    std::string safeAgeGroup;        // Who CAN use (e.g., "Adults 18+", "Children 6+", "All ages")
+    std::string restrictedAgeGroup;  // Age restrictions
+    std::string restrictionLevel;    // "otc", "rx", "extreme_rx"
+    
+    // NEW: Beneficiary information fields
+    std::string suitableFor;         // Who CAN consume (e.g., "Adults with hypertension", "Diabetic patients", "General population")
+    std::string contraindications;   // Who CANNOT consume (e.g., "Pregnant women", "Patients with kidney disease", "Children under 12")
+    std::string pregnancyCategory;   // Pregnancy safety (A, B, C, D, X)
+    std::string lactationSafety;     // Breastfeeding safety
+    std::string renalImpairment;     // Kidney disease guidance
+    std::string hepaticImpairment;   // Liver disease guidance
+    std::string drugInteractions;    // Major drug interactions
+    std::string sideEffects;         // Common side effects
+    std::string storageInstructions; // Storage requirements
+    
     bool isArchived;
     std::string createdAt;
 

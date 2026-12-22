@@ -131,6 +131,20 @@ std::string ProductRepository::createTableSql() const {
             prescription_required INTEGER DEFAULT 0,
             description TEXT,
             image_url TEXT,
+            where_to_use TEXT DEFAULT '',
+            how_when_to_use TEXT DEFAULT '',
+            safe_age_group TEXT DEFAULT '',
+            restricted_age_group TEXT DEFAULT '',
+            restriction_level TEXT DEFAULT 'otc',
+            suitable_for TEXT DEFAULT '',
+            contraindications TEXT DEFAULT '',
+            pregnancy_category TEXT DEFAULT '',
+            lactation_safety TEXT DEFAULT '',
+            renal_impairment TEXT DEFAULT '',
+            hepatic_impairment TEXT DEFAULT '',
+            drug_interactions TEXT DEFAULT '',
+            side_effects TEXT DEFAULT '',
+            storage_instructions TEXT DEFAULT '',
             is_archived INTEGER DEFAULT 0,
             created_at TEXT NOT NULL,
             UNIQUE(name, brand)
@@ -139,11 +153,11 @@ std::string ProductRepository::createTableSql() const {
 }
 
 std::string ProductRepository::insertSql() const {
-    return "INSERT INTO products (id, name, brand, category, manufacturer, strength, dosage_form, prescription_required, description, image_url, is_archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+    return "INSERT INTO products (id, name, brand, category, manufacturer, strength, dosage_form, prescription_required, description, image_url, where_to_use, how_when_to_use, safe_age_group, restricted_age_group, restriction_level, suitable_for, contraindications, pregnancy_category, lactation_safety, renal_impairment, hepatic_impairment, drug_interactions, side_effects, storage_instructions, is_archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
 }
 
 std::string ProductRepository::updateSql() const {
-    return "UPDATE products SET name=?, brand=?, category=?, manufacturer=?, strength=?, dosage_form=?, prescription_required=?, description=?, image_url=?, is_archived=?, created_at=? WHERE id=?;";
+    return "UPDATE products SET name=?, brand=?, category=?, manufacturer=?, strength=?, dosage_form=?, prescription_required=?, description=?, image_url=?, where_to_use=?, how_when_to_use=?, safe_age_group=?, restricted_age_group=?, restriction_level=?, suitable_for=?, contraindications=?, pregnancy_category=?, lactation_safety=?, renal_impairment=?, hepatic_impairment=?, drug_interactions=?, side_effects=?, storage_instructions=?, is_archived=?, created_at=? WHERE id=?;";
 }
 
 void ProductRepository::bindInsert(sqlite3_stmt* stmt, const Product& item, int id) const {
@@ -157,8 +171,23 @@ void ProductRepository::bindInsert(sqlite3_stmt* stmt, const Product& item, int 
     sqlite3_bind_int(stmt, 8, item.prescriptionRequired ? 1 : 0);
     sqlite3_bind_text(stmt, 9, item.description.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 10, item.imageUrl.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_int(stmt, 11, item.isArchived ? 1 : 0);
-    sqlite3_bind_text(stmt, 12, item.createdAt.c_str(), -1, SQLITE_STATIC);
+    // Beneficiary information fields
+    sqlite3_bind_text(stmt, 11, item.whereToUse.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 12, item.howWhenToUse.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 13, item.safeAgeGroup.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 14, item.restrictedAgeGroup.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 15, item.restrictionLevel.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 16, item.suitableFor.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 17, item.contraindications.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 18, item.pregnancyCategory.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 19, item.lactationSafety.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 20, item.renalImpairment.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 21, item.hepaticImpairment.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 22, item.drugInteractions.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 23, item.sideEffects.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 24, item.storageInstructions.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_int(stmt, 25, item.isArchived ? 1 : 0);
+    sqlite3_bind_text(stmt, 26, item.createdAt.c_str(), -1, SQLITE_STATIC);
 }
 
 void ProductRepository::bindUpdate(sqlite3_stmt* stmt, const Product& item) const {
@@ -171,8 +200,23 @@ void ProductRepository::bindUpdate(sqlite3_stmt* stmt, const Product& item) cons
     sqlite3_bind_int(stmt, 7, item.prescriptionRequired ? 1 : 0);
     sqlite3_bind_text(stmt, 8, item.description.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 9, item.imageUrl.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_int(stmt, 10, item.isArchived ? 1 : 0);
-    sqlite3_bind_text(stmt, 11, item.createdAt.c_str(), -1, SQLITE_STATIC);
+    // Beneficiary information fields
+    sqlite3_bind_text(stmt, 10, item.whereToUse.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 11, item.howWhenToUse.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 12, item.safeAgeGroup.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 13, item.restrictedAgeGroup.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 14, item.restrictionLevel.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 15, item.suitableFor.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 16, item.contraindications.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 17, item.pregnancyCategory.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 18, item.lactationSafety.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 19, item.renalImpairment.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 20, item.hepaticImpairment.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 21, item.drugInteractions.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 22, item.sideEffects.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 23, item.storageInstructions.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_int(stmt, 24, item.isArchived ? 1 : 0);
+    sqlite3_bind_text(stmt, 25, item.createdAt.c_str(), -1, SQLITE_STATIC);
 }
 
 Product ProductRepository::rowToEntity(sqlite3_stmt* stmt) const {
@@ -187,8 +231,23 @@ Product ProductRepository::rowToEntity(sqlite3_stmt* stmt) const {
     p.prescriptionRequired = sqlite3_column_int(stmt, 7) != 0;
     p.description = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 8));
     p.imageUrl = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 9));
-    p.isArchived = sqlite3_column_int(stmt, 10) != 0;
-    p.createdAt = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 11));
+    // Beneficiary information fields
+    p.whereToUse = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 10));
+    p.howWhenToUse = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 11));
+    p.safeAgeGroup = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 12));
+    p.restrictedAgeGroup = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 13));
+    p.restrictionLevel = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 14));
+    p.suitableFor = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 15));
+    p.contraindications = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 16));
+    p.pregnancyCategory = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 17));
+    p.lactationSafety = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 18));
+    p.renalImpairment = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 19));
+    p.hepaticImpairment = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 20));
+    p.drugInteractions = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 21));
+    p.sideEffects = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 22));
+    p.storageInstructions = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 23));
+    p.isArchived = sqlite3_column_int(stmt, 24) != 0;
+    p.createdAt = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 25));
     return p;
 }
 

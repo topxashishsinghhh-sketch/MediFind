@@ -21,6 +21,7 @@ public:
     std::vector<Product> listAvailableProducts();
     std::vector<Product> listHealthcareProducts();
     std::optional<Product> getProduct(int id);
+    int createProduct(const Product& product);
     int createProduct(const std::string& name, const std::string& brand,
                       ProductCategory category, const std::string& manufacturer,
                       const std::string& strength, const std::string& dosageForm,
@@ -30,7 +31,16 @@ public:
                       const std::string& howWhenToUse = "",
                       const std::string& safeAgeGroup = "",
                       const std::string& restrictedAgeGroup = "",
-                      const std::string& restrictionLevel = "");
+                      const std::string& restrictionLevel = "",
+                      const std::string& suitableFor = "",
+                      const std::string& contraindications = "",
+                      const std::string& pregnancyCategory = "",
+                      const std::string& lactationSafety = "",
+                      const std::string& renalImpairment = "",
+                      const std::string& hepaticImpairment = "",
+                      const std::string& drugInteractions = "",
+                      const std::string& sideEffects = "",
+                      const std::string& storageInstructions = "");
     bool archiveProduct(int id);
     bool unarchiveProduct(int id);
     bool updateProduct(int id, const std::string& name, const std::string& brand,
