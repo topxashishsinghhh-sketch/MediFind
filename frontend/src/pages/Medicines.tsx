@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
 import { EcoBadge } from '../components/EcoBadge';
 import { SearchIcon } from '../components/Icons';
+import PrescriptionBadge from '../components/PrescriptionBadge';
 
 type FilterMode = 'all' | 'otc' | 'rx' | 'extreme_rx';
 
@@ -173,17 +174,10 @@ export default function Medicines() {
                 </Link>
 
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                      isExtreme
-                        ? 'bg-rose-50 text-rose-800 border-rose-200'
-                        : product.prescriptionRequired
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-teal-50 text-teal-900 border-teal-200'
-                    }`}
-                  >
-                    {isExtreme ? 'Extreme • Doctor Rx Only' : product.prescriptionRequired ? 'Rx Required' : 'OTC'}
-                  </span>
+                  <PrescriptionBadge 
+                    level={product.restrictionLevel} 
+                    prescriptionRequired={product.prescriptionRequired}
+                  />
                   <EcoBadge score={product.ecoScore ?? ((product.id * 37 + product.name.length * 7) % 101)} />
                   <span className={`text-[11px] font-mono tabular-nums ${inStock ? 'text-emerald-700' : 'text-rose-600'}`}>
                     {inStock ? `${stock} units` : 'Out of stock'}

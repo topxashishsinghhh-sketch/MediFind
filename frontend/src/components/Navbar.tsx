@@ -33,9 +33,6 @@ export default function Navbar() {
             <ShieldCheckIcon className="w-3.5 h-3.5 text-teal-200" />
             FEFO Batch-Verified Dispensing • Portfolio Pharmacy Platform (Demo Data)
           </span>
-          <span className="hidden sm:inline font-mono text-slate-300">
-            C++17 Crow + SQLite3 • React 19
-          </span>
         </div>
       </div>
 

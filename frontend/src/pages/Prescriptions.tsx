@@ -84,7 +84,7 @@ export default function Prescriptions() {
     setError(null);
     const res = await prescriptionApi.getFile(rxId);
     if (res.error || !res.data) {
-      setError(res.error || 'Unable to load medical file from SQLite.');
+      setError(res.error || 'Unable to load medical file.');
       return;
     }
     const dataUrl = `data:${res.data.mimeType};base64,${res.data.fileData}`;
@@ -122,7 +122,7 @@ export default function Prescriptions() {
       setError(res.error);
       return;
     }
-    setMessage('Prescription & medical file stored in SQLite with consent. Awaiting pharmacist verification.');
+    setMessage('Prescription & medical file stored securely with consent. Awaiting pharmacist verification.');
     setDoctorName('');
     setNotes('');
     setFilePath('');
@@ -397,7 +397,7 @@ export default function Prescriptions() {
 
           <div>
             <label className="block text-xs font-semibold text-navy-700 mb-1">
-              Attach Medical File <span className="font-normal text-navy-500">(PDF, PNG, JPG, TXT — stored in SQLite)</span>
+              Attach Medical File <span className="font-normal text-navy-500">(PDF, PNG, JPG, TXT — stored securely)</span>
             </label>
             <input
               type="file"

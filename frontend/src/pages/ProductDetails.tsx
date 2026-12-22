@@ -136,7 +136,7 @@ export default function ProductDetails() {
             <div className="text-xs text-navy-600 leading-relaxed">
               <strong className="text-navy block mb-0.5">FEFO Batch Guarantee</strong>
               Units are automatically reserved from the earliest non-expired active batch at checkout
-              using our Expiry BST index.
+              using our smart expiry index.
             </div>
           </div>
         </div>
@@ -296,7 +296,7 @@ export default function ProductDetails() {
             <div className="px-6 py-4 border-b border-navy-100 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-navy">Inventory Batches (FEFO Order)</h2>
-                <p className="text-xs text-navy-500">Ordered by earliest expiry date via ExpiryBST</p>
+                <p className="text-xs text-navy-500">Ordered by earliest expiry date (FEFO)</p>
               </div>
               <span className="text-xs font-mono text-navy-500">{batches.length} batch(es)</span>
             </div>

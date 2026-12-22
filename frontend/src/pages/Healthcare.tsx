@@ -5,6 +5,7 @@ import type { Product } from '../services/api';
 import { useCart } from '../context/CartContext';
 import ProductArtwork from '../components/ProductArtwork';
 import { CheckCircleIcon, SearchIcon } from '../components/Icons';
+import PrescriptionBadge from '../components/PrescriptionBadge';
 
 const NUTRITION_TASKS = [
   {
@@ -200,9 +201,10 @@ export default function Healthcare() {
                 </Link>
 
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-soft-grey text-navy-700 border border-navy-200">
-                    {product.dosageForm || 'Healthcare'}
-                  </span>
+                  <PrescriptionBadge 
+                    level={product.restrictionLevel} 
+                    prescriptionRequired={product.prescriptionRequired}
+                  />
                   <span className={`text-[11px] font-mono tabular-nums ${inStock ? 'text-emerald-700' : 'text-rose-600'}`}>
                     {inStock ? `${stock} units` : 'Out of stock'}
                   </span>

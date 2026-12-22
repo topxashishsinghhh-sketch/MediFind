@@ -21,7 +21,7 @@ export default function SecurityPrivacy() {
           <li>
             <strong>Pharmacist Verification Accountability:</strong> Every prescription-required (`Rx`) and
             extreme-condition (`Extreme Rx`) order is gated by explicit pharmacist review. Approving or rejecting
-            a prescription records the reviewing staff ID, decision rationale, and UTC timestamp in SQLite.
+            a prescription records the reviewing staff ID, decision rationale, and UTC timestamp.
           </li>
           <li>
             <strong>Zero Unsupervised Extreme-Condition Dispensing:</strong> Medications classified as
@@ -50,7 +50,7 @@ export default function SecurityPrivacy() {
             use, administration timing, recommended age group, and restricted/contraindicated populations.
           </li>
           <li>
-            <strong>Atomic Stock &amp; Refund Transparency:</strong> Orders reserve stock atomically inside SQLite
+            <strong>Atomic Stock &amp; Refund Transparency:</strong> Orders reserve stock atomically in
             transactions. If payment fails or an order is cancelled prior to dispatch, reserved or deducted units are
             automatically restored to inventory.
           </li>
@@ -78,7 +78,7 @@ export default function SecurityPrivacy() {
           </li>
           <li>
             <strong>Credential &amp; Session Security:</strong> Passwords are salted and hashed with PBKDF2-HMAC-SHA256
-            and verified in constant time. Session tokens are stored in SQLite and scoped by Role-Based Access Control
+            and verified in constant time. Session tokens are securely stored and scoped by Role-Based Access Control
             (`customer`, `employee`, `admin`).
           </li>
         </ul>

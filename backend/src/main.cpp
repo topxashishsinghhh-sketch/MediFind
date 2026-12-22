@@ -192,138 +192,315 @@ static std::string currentTimeIso() {
     return oss.str();
 }
 
-// Seed sample products and batches
+// Seed sample products and batches with real Indian medicine prices (INR)
 void seedSampleData(ProductService& productService, BatchService& batchService) {
-    // Medicines
+    // ============ PRESCRIPTION MEDICINES (Red badge) ============
+    
+    // Antibiotics
     int p1 = productService.createProduct(
-        "Paracetamol 500mg", "MediCare", ProductCategory::Medicine,
-        "MediCare Pharmaceuticals", "500mg", "Tablet", false,
-        "Pain relief and fever reduction medication.", "/images/products/blister-tablet.svg");
+        "Amoxicillin 500mg", "Cipla", ProductCategory::Medicine,
+        "Cipla Ltd", "500mg", "Capsule", true,
+        "Broad-spectrum antibiotic for bacterial infections. Complete the full course.", "/images/products/rx-bottle.svg");
     int p2 = productService.createProduct(
-        "Amoxicillin 250mg", "PharmaCo", ProductCategory::Medicine,
-        "PharmaCo Labs", "250mg", "Capsule", true,
-        "Antibiotic for bacterial infections. Requires prescription.", "/images/products/rx-bottle.svg");
+        "Azithromycin 500mg", "Zydus", ProductCategory::Medicine,
+        "Zydus Cadila", "500mg", "Tablet", true,
+        "Macrolide antibiotic for respiratory and skin infections. 3-day course.", "/images/products/rx-bottle.svg");
     int p3 = productService.createProduct(
-        "Omeprazole 20mg", "GutHealth", ProductCategory::Medicine,
-        "GutHealth Pharma", "20mg", "Tablet", false,
-        "Proton pump inhibitor for acid reflux.", "/images/products/blister-tablet.svg");
+        "Cefixime 200mg", "Sun Pharma", ProductCategory::Medicine,
+        "Sun Pharmaceutical", "200mg", "Tablet", true,
+        "Third-generation cephalosporin for UTI and respiratory infections.", "/images/products/rx-bottle.svg");
     int p4 = productService.createProduct(
-        "Ibuprofen 400mg", "PainAway", ProductCategory::Medicine,
-        "PainAway Inc", "400mg", "Tablet", false,
-        "Non-steroidal anti-inflammatory drug for pain relief.", "/images/products/blister-tablet.svg");
+        "Levofloxacin 500mg", "Dr Reddy's", ProductCategory::Medicine,
+        "Dr Reddy's Laboratories", "500mg", "Tablet", true,
+        "Fluoroquinolone antibiotic for severe bacterial infections.", "/images/products/rx-bottle.svg");
+    
+    // Chronic Disease - Diabetes
     int p5 = productService.createProduct(
-        "Cetirizine 10mg", "AllerFree", ProductCategory::Medicine,
-        "AllerFree Labs", "10mg", "Tablet", false,
-        "Antihistamine for allergy relief.", "/images/products/blister-tablet.svg");
-
-    // Healthcare products
+        "Metformin 500mg", "USV", ProductCategory::Medicine,
+        "USV Private Limited", "500mg", "Tablet", true,
+        "First-line medication for Type 2 Diabetes. Take with meals.", "/images/products/rx-bottle.svg");
     int p6 = productService.createProduct(
-        "Vitamin C 1000mg", "HealthPlus", ProductCategory::Healthcare,
-        "HealthPlus Nutrition", "", "", false,
-        "Immune support supplement.", "/images/products/nutrition-jar.svg");
+        "Glimepiride 2mg", "Sun Pharma", ProductCategory::Medicine,
+        "Sun Pharmaceutical", "2mg", "Tablet", true,
+        "Sulfonylurea for Type 2 Diabetes. Monitor blood sugar regularly.", "/images/products/rx-bottle.svg");
     int p7 = productService.createProduct(
-        "Digital Blood Pressure Monitor", "MediTech", ProductCategory::Healthcare,
-        "MediTech Devices", "", "", false,
-        "Automatic digital blood pressure monitor.", "/images/products/bp-monitor.svg");
+        "Sitagliptin 100mg", "Merck", ProductCategory::Medicine,
+        "Merck Sharp & Dohme", "100mg", "Tablet", true,
+        "DPP-4 inhibitor for Type 2 Diabetes. Once daily dosing.", "/images/products/rx-bottle.svg");
+    
+    // Chronic Disease - Hypertension
     int p8 = productService.createProduct(
-        "Multivitamin Tablets", "DailyWell", ProductCategory::Healthcare,
-        "DailyWell Health", "", "", false,
-        "Daily multivitamin supplement.", "/images/products/nutrition-jar.svg");
+        "Amlodipine 5mg", "Cipla", ProductCategory::Medicine,
+        "Cipla Ltd", "5mg", "Tablet", true,
+        "Calcium channel blocker for high blood pressure. Once daily.", "/images/products/rx-bottle.svg");
     int p9 = productService.createProduct(
-        "First Aid Kit", "SafeCare", ProductCategory::Healthcare,
-        "SafeCare Supplies", "", "", false,
-        "Comprehensive first aid kit for home and travel.", "/images/products/first-aid-kit.svg");
+        "Telmisartan 40mg", "Torrent", ProductCategory::Medicine,
+        "Torrent Pharmaceuticals", "40mg", "Tablet", true,
+        "ARB for hypertension. Protects kidneys in diabetes.", "/images/products/rx-bottle.svg");
     int p10 = productService.createProduct(
-        "Digital Thermometer", "MediTech", ProductCategory::Healthcare,
-        "MediTech Devices", "", "", false,
-        "Digital infrared thermometer.", "/images/products/thermometer.svg");
-
-    // Additional medicines
+        "Metoprolol 50mg", "Lupin", ProductCategory::Medicine,
+        "Lupin Limited", "50mg", "Tablet", true,
+        "Beta-blocker for hypertension and heart conditions.", "/images/products/rx-bottle.svg");
+    
+    // Chronic Disease - Thyroid
     int p11 = productService.createProduct(
-        "Aspirin 81mg", "MediCare", ProductCategory::Medicine,
-        "MediCare Pharmaceuticals", "81mg", "Tablet", false,
-        "Low-dose aspirin for heart health and pain relief.", "/images/products/blister-tablet.svg");
+        "Thyroxine 75mcg", "Abbott", ProductCategory::Medicine,
+        "Abbott Healthcare", "75mcg", "Tablet", true,
+        "Levothyroxine for hypothyroidism. Take empty stomach morning.", "/images/products/rx-bottle.svg");
     int p12 = productService.createProduct(
-        "Cough Syrup 100ml", "PharmaCo", ProductCategory::Medicine,
-        "PharmaCo Labs", "100ml", "Syrup", false,
-        "Cough suppressant and expectorant syrup.", "/images/products/rx-bottle.svg");
+        "Thyroxine 100mcg", "Abbott", ProductCategory::Medicine,
+        "Abbott Healthcare", "100mcg", "Tablet", true,
+        "Levothyroxine for hypothyroidism. Take empty stomach morning.", "/images/products/rx-bottle.svg");
+    
+    // Respiratory - Asthma/COPD
     int p13 = productService.createProduct(
-        "Salbutamol Inhaler 100mcg", "LungCare", ProductCategory::Medicine,
-        "LungCare Pharma", "100mcg", "Inhaler", true,
-        "Bronchodilator inhaler for asthma relief. Requires prescription.", "/images/products/rx-bottle.svg");
+        "Salbutamol Inhaler 100mcg", "Cipla", ProductCategory::Medicine,
+        "Cipla Ltd", "100mcg", "Inhaler", true,
+        "Reliever inhaler for asthma/COPD. Keep with you always.", "/images/products/rx-bottle.svg");
     int p14 = productService.createProduct(
-        "Loratadine 10mg", "AllerFree", ProductCategory::Medicine,
-        "AllerFree Labs", "10mg", "Tablet", false,
-        "Non-drowsy antihistamine for allergy relief.", "/images/products/blister-tablet.svg");
+        "Formoterol+Budesonide 400/6mcg", "Lupin", ProductCategory::Medicine,
+        "Lupin Limited", "400/6mcg", "Inhaler", true,
+        "Combination inhaler for asthma maintenance. Use daily.", "/images/products/rx-bottle.svg");
+    
+    // Cardiac
     int p15 = productService.createProduct(
-        "Metformin 500mg", "SugarCare", ProductCategory::Medicine,
-        "SugarCare Pharma", "500mg", "Tablet", true,
-        "Oral diabetes medication. Requires prescription.", "/images/products/blister-tablet.svg");
-
-    // Additional healthcare products
+        "Atorvastatin 20mg", "Sun Pharma", ProductCategory::Medicine,
+        "Sun Pharmaceutical", "20mg", "Tablet", true,
+        "Statin for high cholesterol. Take at bedtime.", "/images/products/rx-bottle.svg");
     int p16 = productService.createProduct(
-        "Adhesive Bandages 100pcs", "SafeCare", ProductCategory::Healthcare,
-        "SafeCare Supplies", "", "", false,
-        "Sterile adhesive bandages for minor cuts and wounds.", "/images/products/first-aid-kit.svg");
+        "Clopidogrel 75mg", "Torrent", ProductCategory::Medicine,
+        "Torrent Pharmaceuticals", "75mg", "Tablet", true,
+        "Antiplatelet for heart attack/stroke prevention.", "/images/products/rx-bottle.svg");
+    
+    // Gastric
     int p17 = productService.createProduct(
-        "Hand Sanitizer 500ml", "CleanCare", ProductCategory::Healthcare,
-        "CleanCare Hygiene", "", "", false,
-        "Alcohol-based hand sanitizer gel with moisturizer.", "/images/products/nutrition-jar.svg");
+        "Pantoprazole 40mg", "Aristo", ProductCategory::Medicine,
+        "Aristo Pharmaceuticals", "40mg", "Tablet", true,
+        "Proton pump inhibitor for acid reflux/GERD. Before breakfast.", "/images/products/rx-bottle.svg");
+    
+    // ============ OTC MEDICINES (No prescription) ============
+    
+    // Pain/Fever
     int p18 = productService.createProduct(
-        "Surgical Face Masks 50pcs", "MediTech", ProductCategory::Healthcare,
-        "MediTech Devices", "", "", false,
-        "3-ply disposable surgical face masks, breathable and comfortable.", "/images/products/first-aid-kit.svg");
+        "Paracetamol 500mg", "GSK", ProductCategory::Medicine,
+        "GlaxoSmithKline", "500mg", "Tablet", false,
+        "Safe pain reliever and fever reducer. Max 4g/day.", "/images/products/blister-tablet.svg");
     int p19 = productService.createProduct(
-        "Glucose Test Strips 50pcs", "MediTech", ProductCategory::Healthcare,
-        "MediTech Devices", "", "", false,
-        "Blood glucose test strips compatible with standard glucometers.", "/images/products/oximeter.svg");
+        "Paracetamol 650mg", "Crocin", ProductCategory::Medicine,
+        "GSK Consumer Healthcare", "650mg", "Tablet", false,
+        "Higher strength for severe pain/fever. Extended release.", "/images/products/blister-tablet.svg");
     int p20 = productService.createProduct(
-        "Antiseptic Cream 30g", "SafeCare", ProductCategory::Medicine,
-        "SafeCare Supplies", "30g", "Cream", false,
-        "Antiseptic cream for minor skin infections and wounds.", "/images/products/blister-tablet.svg");
+        "Ibuprofen 400mg", "Cipla", ProductCategory::Medicine,
+        "Cipla Ltd", "400mg", "Tablet", false,
+        "NSAID for pain, inflammation, fever. Take with food.", "/images/products/blister-tablet.svg");
+    int p21 = productService.createProduct(
+        "Diclofenac 50mg", "Novartis", ProductCategory::Medicine,
+        "Novartis India", "50mg", "Tablet", false,
+        "Stronger NSAID for arthritis and severe pain.", "/images/products/blister-tablet.svg");
+    
+    // Allergy
+    int p22 = productService.createProduct(
+        "Cetirizine 10mg", "Cipla", ProductCategory::Medicine,
+        "Cipla Ltd", "10mg", "Tablet", false,
+        "Non-drowsy antihistamine for allergies. Once daily.", "/images/products/blister-tablet.svg");
+    int p23 = productService.createProduct(
+        "Levocetirizine 5mg", "Glenmark", ProductCategory::Medicine,
+        "Glenmark Pharmaceuticals", "5mg", "Tablet", false,
+        "More potent antihistamine. Less drowsiness.", "/images/products/blister-tablet.svg");
+    int p24 = productService.createProduct(
+        "Fexofenadine 120mg", "Sanofi", ProductCategory::Medicine,
+        "Sanofi India", "120mg", "Tablet", false,
+        "Non-sedating antihistamine. 24-hour relief.", "/images/products/blister-tablet.svg");
+    
+    // Gastric OTC
+    int p25 = productService.createProduct(
+        "Ranitidine 150mg", "J B Chemicals", ProductCategory::Medicine,
+        "J B Chemicals", "150mg", "Tablet", false,
+        "H2 blocker for acidity and heartburn.", "/images/products/blister-tablet.svg");
+    int p26 = productService.createProduct(
+        "Omeprazole 20mg", "Dr Reddy's", ProductCategory::Medicine,
+        "Dr Reddy's Laboratories", "20mg", "Capsule", false,
+        "OTC PPI for frequent heartburn. 14-day course.", "/images/products/blister-tablet.svg");
+    
+    // Cold/Cough
+    int p27 = productService.createProduct(
+        "Cough Syrup 100ml (Dry)", "Dabur", ProductCategory::Medicine,
+        "Dabur India", "100ml", "Syrup", false,
+        "Herbal dry cough suppressant with tulsi and honey.", "/images/products/rx-bottle.svg");
+    int p28 = productService.createProduct(
+        "Cough Syrup 100ml (Wet)", "Benadryl", ProductCategory::Medicine,
+        "Johnson & Johnson", "100ml", "Syrup", false,
+        "Expectorant for chesty cough with phlegm.", "/images/products/rx-bottle.svg");
+    
+    // Vitamins/Supplements
+    int p29 = productService.createProduct(
+        "Vitamin D3 60000 IU", "Cadila", ProductCategory::Medicine,
+        "Cadila Healthcare", "60000 IU", "Capsule", false,
+        "Weekly dose for Vitamin D deficiency. With milk.", "/images/products/blister-tablet.svg");
+    int p30 = productService.createProduct(
+        "Calcium 500mg + D3 250 IU", "Alkem", ProductCategory::Medicine,
+        "Alkem Laboratories", "500mg+250IU", "Tablet", false,
+        "Bone health supplement. Twice daily after meals.", "/images/products/blister-tablet.svg");
+    int p31 = productService.createProduct(
+        "Multivitamin + Minerals", "Meyer", ProductCategory::Medicine,
+        "Meyer Organics", "", "Tablet", false,
+        "Complete daily multivitamin with zinc and selenium.", "/images/products/nutrition-jar.svg");
+    
+    // ============ HEALTHCARE PRODUCTS ============
+    
+    // Monitoring Devices
+    int p32 = productService.createProduct(
+        "Digital BP Monitor (Upper Arm)", "Omron", ProductCategory::Healthcare,
+        "Omron Healthcare India", "", "", false,
+        "Clinically validated automatic BP monitor. Memory for 2 users.", "/images/products/bp-monitor.svg");
+    int p33 = productService.createProduct(
+        "Digital BP Monitor (Wrist)", "Dr Morepen", ProductCategory::Healthcare,
+        "Dr Morepen", "", "", false,
+        "Compact wrist BP monitor. Portable for travel.", "/images/products/bp-monitor.svg");
+    int p34 = productService.createProduct(
+        "Glucometer Kit with 50 Strips", "Accu-Chek", ProductCategory::Healthcare,
+        "Roche Diabetes Care", "", "", false,
+        "Accu-Chek Active with 50 strips and lancets. 5-sec results.", "/images/products/oximeter.svg");
+    int p35 = productService.createProduct(
+        "Pulse Oximeter Fingertip", "Beurer", ProductCategory::Healthcare,
+        "Beurer India", "", "", false,
+        "Medical grade SpO2 and pulse rate monitor. LED display.", "/images/products/oximeter.svg");
+    int p36 = productService.createProduct(
+        "Digital Thermometer Infrared", "Omron", ProductCategory::Healthcare,
+        "Omron Healthcare India", "", "", false,
+        "Non-contact forehead thermometer. 1-second reading.", "/images/products/thermometer.svg");
+    
+    // First Aid & Wound Care
+    int p37 = productService.createProduct(
+        "First Aid Kit Complete", "SafeCare", ProductCategory::Healthcare,
+        "SafeCare Supplies", "", "", false,
+        "200-piece kit: bandages, antiseptic, scissors, tape, guide.", "/images/products/first-aid-kit.svg");
+    int p38 = productService.createProduct(
+        "Adhesive Bandages 100pcs", "Hansaplast", ProductCategory::Healthcare,
+        "Beiersdorf India", "", "", false,
+        "Waterproof flexible fabric bandages. Sterile.", "/images/products/first-aid-kit.svg");
+    int p39 = productService.createProduct(
+        "Antiseptic Liquid 500ml", "Dettol", ProductCategory::Healthcare,
+        "Reckitt Benckiser", "500ml", "Liquid", false,
+        "Trusted antiseptic for wounds and disinfection.", "/images/products/first-aid-kit.svg");
+    int p40 = productService.createProduct(
+        "Antiseptic Cream 30g", "Savlon", ProductCategory::Healthcare,
+        "ITC Limited", "30g", "Cream", false,
+        "Antiseptic cream with chlorhexidine for cuts/burns.", "/images/products/blister-tablet.svg");
+    
+    // Personal Care
+    int p41 = productService.createProduct(
+        "Hand Sanitizer 500ml (70% Alcohol)", "Lifebuoy", ProductCategory::Healthcare,
+        "Hindustan Unilever", "500ml", "Gel", false,
+        "WHO formulation with moisturizer. Kills 99.9% germs.", "/images/products/nutrition-jar.svg");
+    int p42 = productService.createProduct(
+        "Surgical Masks 50pcs (3-ply)", "Mediklin", ProductCategory::Healthcare,
+        "Mediklin Healthcare", "", "", false,
+        "BFE >98%. Comfortable ear loops. Nose clip.", "/images/products/first-aid-kit.svg");
+    int p43 = productService.createProduct(
+        "N95 Respirator Mask 5pcs", "3M", ProductCategory::Healthcare,
+        "3M India", "", "", false,
+        "NIOSH approved N95. For high-risk environments.", "/images/products/first-aid-kit.svg");
+    
+    // Nutrition/Wellness
+    int p44 = productService.createProduct(
+        "Protein Powder 1kg (Whey)", "MuscleBlaze", ProductCategory::Healthcare,
+        "HealthKart", "1kg", "Powder", false,
+        "25g protein per scoop. BCAA enriched. Chocolate.", "/images/products/nutrition-jar.svg");
+    int p45 = productService.createProduct(
+        "Chyawanprash 500g", "Dabur", ProductCategory::Healthcare,
+        "Dabur India", "500g", "Paste", false,
+        "Classic Ayurvedic immunity booster. 40+ herbs.", "/images/products/nutrition-jar.svg");
+    int p46 = productService.createProduct(
+        "Honey Pure 500g", "Patanjali", ProductCategory::Healthcare,
+        "Patanjali Ayurved", "500g", "Jar", false,
+        "100% pure natural honey. Immunity and energy.", "/images/products/nutrition-jar.svg");
+    
+    // Women's Health
+    int p47 = productService.createProduct(
+        "Folic Acid 5mg", "Zydus", ProductCategory::Medicine,
+        "Zydus Cadila", "5mg", "Tablet", false,
+        "Essential for pregnancy planning. Pre-conception.", "/images/products/blister-tablet.svg");
+    int p48 = productService.createProduct(
+        "Iron + Folic Acid", "Emcure", ProductCategory::Medicine,
+        "Emcure Pharmaceuticals", "", "Tablet", false,
+        "For anemia prevention. During pregnancy.", "/images/products/blister-tablet.svg");
+    
+    // ============ CREATE BATCHES WITH REAL INDIAN PRICES (INR) ============
+    // Format: createBatch(productId, mfgDate, expDate, purchasePrice, sellingPrice, qty, supplierId)
+    
+    // Prescription medicines - higher margins
+    batchService.createBatch(p1, "2025-01-15", "2027-01-15", 85.00, 118.50, 200, 101);  // Amoxicillin 500mg
+    batchService.createBatch(p2, "2025-02-01", "2027-02-01", 95.00, 142.00, 150, 102);  // Azithromycin
+    batchService.createBatch(p3, "2025-01-20", "2027-01-20", 120.00, 185.00, 180, 103); // Cefixime
+    batchService.createBatch(p4, "2025-03-01", "2027-03-01", 150.00, 220.00, 120, 104); // Levofloxacin
+    
+    batchService.createBatch(p5, "2025-01-10", "2027-01-10", 45.00, 68.00, 300, 105);  // Metformin 500mg
+    batchService.createBatch(p6, "2025-02-15", "2027-02-15", 38.00, 58.00, 250, 106);  // Glimepiride
+    batchService.createBatch(p7, "2025-03-01", "2027-03-01", 180.00, 285.00, 100, 107); // Sitagliptin
+    
+    batchService.createBatch(p8, "2025-01-25", "2027-01-25", 32.00, 52.00, 400, 108);  // Amlodipine
+    batchService.createBatch(p9, "2025-02-20", "2027-02-20", 65.00, 98.00, 200, 109);  // Telmisartan
+    batchService.createBatch(p10, "2025-03-10", "2027-03-10", 28.00, 45.00, 350, 110); // Metoprolol
+    
+    batchService.createBatch(p11, "2025-01-05", "2026-12-05", 42.00, 62.00, 180, 111); // Thyroxine 75
+    batchService.createBatch(p12, "2025-02-01", "2027-01-01", 48.00, 72.00, 200, 112); // Thyroxine 100
+    
+    batchService.createBatch(p13, "2025-01-15", "2026-12-15", 145.00, 210.00, 120, 113); // Salbutamol inhaler
+    batchService.createBatch(p14, "2025-02-01", "2027-01-01", 280.00, 395.00, 80, 114);  // Formoterol+Budesonide
+    
+    batchService.createBatch(p15, "2025-01-20", "2027-01-20", 55.00, 85.00, 250, 115);  // Atorvastatin
+    batchService.createBatch(p16, "2025-02-10", "2027-02-10", 42.00, 68.00, 180, 116);  // Clopidogrel
+    batchService.createBatch(p17, "2025-03-01", "2027-03-01", 38.00, 58.00, 220, 117);  // Pantoprazole
+    
+    // OTC Medicines
+    batchService.createBatch(p18, "2025-01-01", "2027-12-01", 12.00, 18.50, 500, 118); // Paracetamol 500
+    batchService.createBatch(p19, "2025-02-01", "2027-12-01", 18.00, 28.00, 400, 119); // Paracetamol 650
+    batchService.createBatch(p20, "2025-01-15", "2027-12-15", 22.00, 35.00, 300, 120); // Ibuprofen
+    batchService.createBatch(p21, "2025-02-20", "2027-08-20", 28.00, 42.00, 150, 121); // Diclofenac
+    
+    batchService.createBatch(p22, "2025-01-10", "2027-12-10", 18.00, 28.00, 400, 122); // Cetirizine
+    batchService.createBatch(p23, "2025-02-01", "2027-12-01", 25.00, 38.00, 300, 123); // Levocetirizine
+    batchService.createBatch(p24, "2025-03-01", "2028-02-01", 45.00, 68.00, 200, 124); // Fexofenadine
+    
+    batchService.createBatch(p25, "2025-01-01", "2027-06-01", 20.00, 32.00, 250, 125); // Ranitidine
+    batchService.createBatch(p26, "2025-02-15", "2027-08-15", 35.00, 52.00, 180, 126); // Omeprazole 20
+    
+    batchService.createBatch(p27, "2025-02-01", "2026-12-01", 55.00, 85.00, 200, 127); // Cough syrup dry
+    batchService.createBatch(p28, "2025-03-01", "2027-01-01", 62.00, 95.00, 150, 128); // Cough syrup wet
+    
+    batchService.createBatch(p29, "2025-01-01", "2026-12-01", 85.00, 135.00, 120, 129); // Vit D3
+    batchService.createBatch(p30, "2025-02-01", "2027-01-01", 120.00, 185.00, 150, 130); // Calcium+D3
+    batchService.createBatch(p31, "2025-03-01", "2028-02-01", 165.00, 245.00, 100, 131); // Multivitamin
+    
+    // Healthcare Devices
+    batchService.createBatch(p32, "2025-01-01", "2029-01-01", 1850.00, 2499.00, 50, 132); // BP Monitor Omron
+    batchService.createBatch(p33, "2025-02-01", "2029-02-01", 950.00, 1399.00, 80, 133); // BP Monitor Wrist
+    batchService.createBatch(p34, "2025-01-01", "2027-01-01", 1200.00, 1699.00, 60, 134); // Glucometer
+    batchService.createBatch(p35, "2025-02-01", "2028-02-01", 850.00, 1299.00, 100, 135); // Pulse Oximeter
+    batchService.createBatch(p36, "2025-03-01", "2028-03-01", 1100.00, 1599.00, 70, 136); // IR Thermometer
+    
+    // First Aid
+    batchService.createBatch(p37, "2025-01-01", "2028-01-01", 420.00, 699.00, 100, 137); // First Aid Kit
+    batchService.createBatch(p38, "2025-02-01", "2028-02-01", 180.00, 299.00, 200, 138); // Bandages
+    batchService.createBatch(p39, "2025-01-01", "2027-01-01", 85.00, 135.00, 300, 139); // Dettol 500ml
+    batchService.createBatch(p40, "2025-02-15", "2027-08-15", 45.00, 72.00, 250, 140); // Savlon 30g
+    
+    // Personal Care
+    batchService.createBatch(p41, "2025-01-01", "2027-01-01", 95.00, 145.00, 200, 141); // Sanitizer
+    batchService.createBatch(p42, "2025-02-01", "2027-12-01", 120.00, 199.00, 150, 142); // Surgical masks
+    batchService.createBatch(p43, "2025-03-01", "2028-02-01", 280.00, 449.00, 80, 143);  // N95 masks
+    
+    // Nutrition
+    batchService.createBatch(p44, "2025-01-01", "2026-12-01", 1100.00, 1599.00, 60, 144); // Whey protein
+    batchService.createBatch(p45, "2025-02-01", "2026-12-01", 180.00, 285.00, 120, 145); // Chyawanprash
+    batchService.createBatch(p46, "2025-03-01", "2027-02-01", 220.00, 349.00, 100, 146); // Honey
+    
+    // Women's Health
+    batchService.createBatch(p47, "2025-01-15", "2027-01-15", 15.00, 25.00, 400, 147); // Folic acid
+    batchService.createBatch(p48, "2025-02-01", "2027-02-01", 35.00, 55.00, 300, 148); // Iron+Folic
 
-    // Batches for Paracetamol (p1) - FEFO test data
-    batchService.createBatch(p1, "2025-01-01", "2027-06-01", 2.00, 4.99, 150, 101);
-    batchService.createBatch(p1, "2025-03-01", "2027-12-01", 2.10, 4.99, 200, 102);
-
-    // Batches for Amoxicillin (p2) - prescription required
-    batchService.createBatch(p2, "2025-02-01", "2027-03-15", 10.00, 18.99, 80, 103);
-    batchService.createBatch(p2, "2025-04-01", "2028-01-01", 10.50, 18.99, 120, 104);
-
-    // Batches for Omeprazole (p3)
-    batchService.createBatch(p3, "2025-01-15", "2027-09-01", 5.00, 14.50, 100, 105);
-    batchService.createBatch(p3, "2025-05-01", "2028-06-01", 5.20, 14.50, 90, 106);
-
-    // Batches for Ibuprofen (p4) - one low stock
-    batchService.createBatch(p4, "2025-02-15", "2027-08-01", 3.00, 7.99, 5, 107);  // low stock
-    batchService.createBatch(p4, "2025-06-01", "2028-03-01", 3.10, 7.99, 200, 108);
-
-    // Batches for Cetirizine (p5) - one near expiry
-    batchService.createBatch(p5, "2025-01-01", "2026-12-01", 2.50, 6.25, 60, 109);  // near expiry
-    batchService.createBatch(p5, "2025-07-01", "2028-09-01", 2.60, 6.25, 100, 110);
-
-    // Batches for healthcare products
-    batchService.createBatch(p6, "2025-03-01", "2028-03-01", 6.00, 12.50, 200, 111);
-    batchService.createBatch(p7, "2025-04-01", "2029-04-01", 30.00, 45.00, 50, 112);
-    batchService.createBatch(p8, "2025-05-01", "2028-05-01", 8.00, 15.99, 150, 113);
-    batchService.createBatch(p9, "2025-06-01", "2029-06-01", 15.00, 25.00, 80, 114);
-    batchService.createBatch(p10, "2025-07-01", "2028-07-01", 5.00, 12.00, 120, 115);
-
-    // Batches for additional medicines
-    batchService.createBatch(p11, "2025-02-01", "2028-02-01", 1.50, 3.99, 300, 116);
-    batchService.createBatch(p12, "2025-03-01", "2027-03-01", 4.00, 8.50, 100, 117);
-    batchService.createBatch(p13, "2025-04-01", "2027-04-01", 12.00, 22.00, 60, 118);
-    batchService.createBatch(p14, "2025-05-01", "2028-05-01", 2.00, 5.25, 250, 119);
-    batchService.createBatch(p15, "2025-06-01", "2028-06-01", 3.50, 7.99, 180, 120);  // prescription required
-
-    // Batches for additional healthcare products
-    batchService.createBatch(p16, "2025-07-01", "2029-07-01", 8.00, 14.99, 200, 121);
-    batchService.createBatch(p17, "2025-08-01", "2028-08-01", 3.00, 6.50, 300, 122);
-    batchService.createBatch(p18, "2025-09-01", "2029-09-01", 12.00, 18.99, 150, 123);
-    batchService.createBatch(p19, "2025-10-01", "2028-10-01", 5.00, 9.99, 100, 124);
-    batchService.createBatch(p20, "2025-11-01", "2028-11-01", 4.50, 8.99, 120, 125);
-
-    std::cout << "[seed] Sample products and batches created\n";
+    std::cout << "[seed] " << 48 << " products with real Indian prices (INR) created\n";
 }
 
 int main() {

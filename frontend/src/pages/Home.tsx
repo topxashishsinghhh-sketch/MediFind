@@ -132,15 +132,15 @@ export default function Home() {
                 <div className="flex items-start gap-3">
                   <ClockIcon className="w-4 h-4 text-teal-900 mt-0.5 shrink-0" />
                   <p className="text-xs text-navy-600 leading-relaxed">
-                    <strong className="text-navy">Expiry BST Indexing:</strong> Batches are ordered chronologically
-                    so oldest valid stock ships first.
+                    <strong className="text-navy">Smart Expiry Ordering:</strong> Batches are ordered chronologically
+                    so oldest valid stock ships first (FEFO).
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
                   <PackageIcon className="w-4 h-4 text-teal-900 mt-0.5 shrink-0" />
                   <p className="text-xs text-navy-600 leading-relaxed">
                     <strong className="text-navy">Atomic Reservations:</strong> Multi-item orders lock stock
-                    in a SQLite transaction and release automatically if payment fails.
+                    in a transaction and release automatically if payment fails.
                   </p>
                 </div>
               </div>
@@ -241,7 +241,7 @@ export default function Home() {
             </div>
           ) : visibleProducts.length === 0 ? (
             <div className="bg-white rounded-xl border border-navy-200 p-10 text-center text-sm text-navy-600">
-              No products available. Start the C++ backend server on port 8080 to load live inventory.
+              No products available. Start the backend server to load live inventory.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
