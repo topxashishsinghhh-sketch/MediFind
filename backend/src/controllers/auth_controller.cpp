@@ -5,8 +5,136 @@
 #include "security/rate_limiter.h"
 #include <string>
 #include <nlohmann/json.hpp>
+#include <sstream>
+#include <algorithm>
 
 using json = nlohmann::json;
+
+// Manual HTTP request body extractor - fallback for Crow parser bug on Windows
+static std::string extractBodyFromRawRequest(const std::string& rawRequest) {
+    size_t bodyStart = rawRequest.find("\r\n\r\n");
+    if (bodyStart == std::string::npos) {
+        bodyStart = rawRequest.find("\n\n");
+    }
+    if (bodyStart != std::string::npos) {
+        return rawRequest.substr(bodyStart + 4);
+    }
+    return "";
+}
+
+// Parse form-urlencoded data (key=value&key2=value2)
+static json parseFormUrlEncoded(const std::string& body) {
+    json result;
+    if (body.empty()) return result;
+    
+    std::stringstream ss(body);
+    std::string pair;
+    while (std::getline(ss, pair, '&')) {
+        size_t eqPos = pair.find('=');
+        if (eqPos != std::string::npos) {
+            std::string key = pair.substr(0, eqPos);
+            std::string value = pair.substr(eqPos + 1);
+            
+            auto urlDecode = [](const std::string& str) {
+                std::string result;
+                for (size_t i = 0; i < str.length(); ++i) {
+                    if (str[i] == '%' && i + 2 < str.length()) {
+                        std::string hex = str.substr(i + 1, 2);
+                        char decoded = static_cast<char>(std::stoi(hex, nullptr, 16));
+                        result += decoded;
+                        i += 2;
+                    } else if (str[i] == '+') {
+                        result += ' ';
+                    } else {
+                        result += str[i];
+                    }
+                }
+                return result;
+            };
+            
+            result[urlDecode(key)] = urlDecode(value);
+        }
+    }
+    return result;
+}
+
+// Parse query string parameters from URL (e.g., "?email=foo&password=bar")
+static json parseQueryString(const std::string& url) {
+    json result;
+    size_t queryStart = url.find('?');
+    if (queryStart == std::string::npos) {
+        std::cout << "[DEBUG] parseQueryString: no '?' found in url: " << url << std::endl;
+        return result;
+    }
+    
+    std::string query = url.substr(queryStart + 1);
+    std::cout << "[DEBUG] parseQueryString: extracted query: " << query << std::endl;
+    json parsed = parseFormUrlEncoded(query);
+    std::cout << "[DEBUG] parseQueryString: parsed result: " << parsed.dump() << std::endl;
+    return parsed;
+}
+
+// Enhanced JSON parser with form-urlencoded fallback and manual raw body extraction
+static json parseJsonBodyEnhanced(const crow::request& req) {
+    // Try parsed body first
+    if (!req.body.empty()) {
+        try {
+            return json::parse(req.body);
+        } catch (...) {
+            std::string contentType = req.get_header_value("Content-Type");
+            if (contentType.find("application/x-www-form-urlencoded") != std::string::npos) {
+                return parseFormUrlEncoded(req.body);
+            }
+            json result;
+            std::string cleaned = req.body;
+            if (!cleaned.empty() && cleaned.front() == '{') cleaned.erase(0, 1);
+            if (!cleaned.empty() && cleaned.back() == '}') cleaned.pop_back();
+
+            size_t pos = 0;
+            while (pos < cleaned.size()) {
+                size_t keyStart = pos;
+                while (keyStart < cleaned.size() && (cleaned[keyStart] == ' ' || cleaned[keyStart] == '\t')) keyStart++;
+                size_t keyEnd = cleaned.find(':', keyStart);
+                if (keyEnd == std::string::npos) break;
+                std::string key = cleaned.substr(keyStart, keyEnd - keyStart);
+                key.erase(0, key.find_first_not_of(" \t"));
+                key.erase(key.find_last_not_of(" \t") + 1);
+                if (key.front() == '"') key = key.substr(1, key.size() - 2);
+
+                size_t valStart = keyEnd + 1;
+                while (valStart < cleaned.size() && (cleaned[valStart] == ' ' || cleaned[valStart] == '\t')) valStart++;
+                size_t valEnd = cleaned.find(',', valStart);
+                if (valEnd == std::string::npos) valEnd = cleaned.size();
+                std::string val = cleaned.substr(valStart, valEnd - valStart);
+                val.erase(0, val.find_first_not_of(" \t"));
+                val.erase(val.find_last_not_of(" \t") + 1);
+                if (val.front() == '"') val = val.substr(1, val.size() - 2);
+
+                result[key] = val;
+                pos = valEnd + 1;
+            }
+            return result;
+        }
+    }
+    
+    // Fallback: manually extract body from raw HTTP request (Windows parser workaround)
+    if (!req.raw_body.empty()) {
+        std::string manualBody = extractBodyFromRawRequest(req.raw_body);
+        std::cout << "[DEBUG] Manual body extraction: '" << manualBody << "'" << std::endl;
+        if (!manualBody.empty()) {
+            std::string contentType = req.get_header_value("Content-Type");
+            try {
+                return json::parse(manualBody);
+            } catch (...) {
+                if (contentType.find("application/x-www-form-urlencoded") != std::string::npos) {
+                    return parseFormUrlEncoded(manualBody);
+                }
+            }
+        }
+    }
+    
+    return json();
+}
 
 // Rate limiters (defined in main.cpp, declared extern)
 extern RateLimiter authLoginLimiter;
@@ -44,49 +172,6 @@ bool checkRateLimit(Limiter& limiter, const crow::request& req, crow::response& 
     return true;
 }
 
-// Helper to parse JSON body (supports both standard JSON and Crow's modified format)
-static json parseJsonBody(const std::string& body) {
-    try {
-        return json::parse(body);
-    } catch (...) {
-        // Fallback for Crow's modified format {key:value,key2:value2}
-        // This is a best-effort parser for simple cases
-        json result;
-        std::string cleaned = body;
-        // Remove outer braces
-        if (!cleaned.empty() && cleaned.front() == '{') cleaned.erase(0, 1);
-        if (!cleaned.empty() && cleaned.back() == '}') cleaned.pop_back();
-
-        size_t pos = 0;
-        while (pos < cleaned.size()) {
-            // Find key
-            size_t keyStart = pos;
-            while (keyStart < cleaned.size() && (cleaned[keyStart] == ' ' || cleaned[keyStart] == '\t')) keyStart++;
-            size_t keyEnd = cleaned.find(':', keyStart);
-            if (keyEnd == std::string::npos) break;
-            std::string key = cleaned.substr(keyStart, keyEnd - keyStart);
-            // Trim
-            key.erase(0, key.find_first_not_of(" \t"));
-            key.erase(key.find_last_not_of(" \t") + 1);
-            if (key.front() == '"') key = key.substr(1, key.size() - 2);
-
-            // Find value
-            size_t valStart = keyEnd + 1;
-            while (valStart < cleaned.size() && (cleaned[valStart] == ' ' || cleaned[valStart] == '\t')) valStart++;
-            size_t valEnd = cleaned.find(',', valStart);
-            if (valEnd == std::string::npos) valEnd = cleaned.size();
-            std::string val = cleaned.substr(valStart, valEnd - valStart);
-            val.erase(0, val.find_first_not_of(" \t"));
-            val.erase(val.find_last_not_of(" \t") + 1);
-            if (val.front() == '"') val = val.substr(1, val.size() - 2);
-
-            result[key] = val;
-            pos = valEnd + 1;
-        }
-        return result;
-    }
-}
-
 static std::string getJsonString(const json& j, const std::string& key, const std::string& defaultVal = "") {
     if (j.contains(key) && j[key].is_string()) return j[key].get<std::string>();
     return defaultVal;
@@ -99,12 +184,23 @@ void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& /*
         [&](const crow::request& req, crow::response& res) {
             if (!checkRateLimit(authRegisterLimiter, req, res)) return;
             
-            auto bodyJson = parseJsonBody(req.body);
-            std::string email = getJsonString(bodyJson, "email");
-            std::string password = getJsonString(bodyJson, "password");
-            std::string fullName = getJsonString(bodyJson, "fullName");
-            std::string phone = getJsonString(bodyJson, "phone");
-            std::string roleStr = getJsonString(bodyJson, "role");
+            // Try query string parameters first (workaround for Crow body parsing issue)
+            auto queryJson = parseQueryString(req.raw_url);
+            std::string email = getJsonString(queryJson, "email");
+            std::string password = getJsonString(queryJson, "password");
+            std::string fullName = getJsonString(queryJson, "fullName");
+            std::string phone = getJsonString(queryJson, "phone");
+            std::string roleStr = getJsonString(queryJson, "role");
+            
+            // If not in query string, try JSON body
+            if (email.empty() || password.empty() || fullName.empty()) {
+                auto bodyJson = parseJsonBodyEnhanced(req);
+                if (email.empty()) email = getJsonString(bodyJson, "email");
+                if (password.empty()) password = getJsonString(bodyJson, "password");
+                if (fullName.empty()) fullName = getJsonString(bodyJson, "fullName");
+                if (phone.empty()) phone = getJsonString(bodyJson, "phone");
+                if (roleStr.empty()) roleStr = getJsonString(bodyJson, "role");
+            }
 
             if (email.empty() || password.empty() || fullName.empty()) {
                 json errorBody;
@@ -147,24 +243,34 @@ void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& /*
             std::cout << "[DEBUG] raw_url: '" << req.raw_url << "'" << std::endl;
             std::cout << "[DEBUG] url: '" << req.url << "'" << std::endl;
             std::cout << "[DEBUG] url_params: " << req.url_params << std::endl;
+            std::cout << "[DEBUG] req.body: '" << req.body << "'" << std::endl;
+            std::cout << "[DEBUG] req.body.size(): " << req.body.size() << std::endl;
+            std::cout << "[DEBUG] req.raw_body: '" << req.raw_body << "'" << std::endl;
+            std::cout << "[DEBUG] req.raw_body.size(): " << req.raw_body.size() << std::endl;
+            
+            // Print all headers
+            std::cout << "[DEBUG] Headers:" << std::endl;
+            for (auto& h : req.headers) {
+                std::cout << "  " << h.first << ": " << h.second << std::endl;
+            }
             
             std::string email, password;
             
-            // Try to get from query parameters first (workaround for Crow body parsing issue)
-            auto emailParam = req.url_params.get("email");
-            auto passwordParam = req.url_params.get("password");
-            std::cout << "[DEBUG] emailParam: " << (emailParam ? emailParam : "nullptr") << std::endl;
-            std::cout << "[DEBUG] passwordParam: " << (passwordParam ? passwordParam : "nullptr") << std::endl;
+            // Try to get from query string parameters first (workaround for Crow body parsing issue)
+            auto queryJson = parseQueryString(req.raw_url);
+            std::cout << "[DEBUG] Query string params: " << queryJson.dump() << std::endl;
+            email = getJsonString(queryJson, "email");
+            password = getJsonString(queryJson, "password");
             
-            if (emailParam && passwordParam) {
-                email = emailParam;
-                password = passwordParam;
-            } else {
-                // Fallback to body parsing
-                auto bodyJson = parseJsonBody(req.body);
-                email = getJsonString(bodyJson, "email");
-                password = getJsonString(bodyJson, "password");
+            // If not in query string, try JSON body
+            if (email.empty() || password.empty()) {
+                std::cout << "[DEBUG] Trying JSON body parsing..." << std::endl;
+                auto bodyJson = parseJsonBodyEnhanced(req);
+                if (email.empty()) email = getJsonString(bodyJson, "email");
+                if (password.empty()) password = getJsonString(bodyJson, "password");
             }
+            
+            std::cout << "[DEBUG] Final email: '" << email << "', password: '" << (password.empty() ? "(empty)" : "***") << "'" << std::endl;
 
             auto result = authService.login(email, password);
             if (!result.success) {
@@ -191,7 +297,7 @@ void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& /*
         [&](const crow::request& req, crow::response& res) {
             if (!checkRateLimit(authRefreshLimiter, req, res)) return;
             
-            auto bodyJson = parseJsonBody(req.body);
+            auto bodyJson = parseJsonBodyEnhanced(req);
             std::string refreshToken = getJsonString(bodyJson, "refreshToken");
 
             if (refreshToken.empty()) {
@@ -266,7 +372,7 @@ void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& /*
             }
 
             // Also check for refresh token in body
-            auto bodyJson = parseJsonBody(req.body);
+            auto bodyJson = parseJsonBodyEnhanced(req);
             refreshToken = getJsonString(bodyJson, "refreshToken");
 
             authService.logout(accessToken, refreshToken);
