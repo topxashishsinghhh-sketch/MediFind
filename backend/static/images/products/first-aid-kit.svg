@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="320" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0F2438" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="320" height="240" rx="16" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <path d="M126 52V40a8 8 0 0 1 8-8h52a8 8 0 0 1 8 8v12" stroke="#0F2438" stroke-width="6"/>
+    <rect x="60" y="52" width="200" height="148" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+    <rect x="60" y="52" width="200" height="22" rx="10" fill="#0F2438"/>
+    <rect x="148" y="92" width="24" height="72" rx="4" fill="#DC2626"/>
+    <rect x="124" y="116" width="72" height="24" rx="4" fill="#DC2626"/>
+    <text x="160" y="185" text-anchor="middle" fill="#475569" font-family="monospace" font-size="10" font-weight="700">85-PIECE STERILE FIRST AID KIT</text>
+  </g>
+</svg>

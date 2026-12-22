@@ -30,21 +30,22 @@ TEST(PasswordHasherDifferentSalts) {
 TEST(AuthServiceSessionPersistence) {
     SqliteDatabase db(":memory:");
     SqliteUserRepository userRepo(db);
-    SqliteSessionRepository sessionRepo(db);
-    AuthService auth(userRepo, &sessionRepo);
+    JWTHandler jwt("test-secret-key-that-is-long-enough", "medifind-test", 3600, 86400);
+    AuthService auth(userRepo, jwt);
 
-    auto reg = auth.registerUser("alice@demo.com", "Secret123", "Alice", "12345");
+    auto reg = auth.registerUser("alice@demo.com", "Secret123", "Alice", "12345", UserRole::Customer);
     ASSERT_TRUE(reg.success);
-    ASSERT_FALSE(reg.token.empty());
+    ASSERT_FALSE(reg.accessToken.empty());
+    ASSERT_FALSE(reg.refreshToken.empty());
 
     // Simulate a fresh AuthService instance (like after server restart)
-    AuthService authReloaded(userRepo, &sessionRepo);
-    auto validated = authReloaded.validateToken(reg.token);
+    AuthService authReloaded(userRepo, jwt);
+    auto validated = authReloaded.validateToken(reg.accessToken);
     ASSERT_TRUE(validated.has_value());
     ASSERT_EQ(std::string("alice@demo.com"), validated->email);
 
-    authReloaded.logout(reg.token);
-    ASSERT_FALSE(authReloaded.validateToken(reg.token).has_value());
+    authReloaded.logout(reg.accessToken, reg.refreshToken);
+    ASSERT_FALSE(authReloaded.validateToken(reg.accessToken).has_value());
 }
 
 TEST(InventoryServiceFEFOAllocation) {

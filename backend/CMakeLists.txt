@@ -18,6 +18,8 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # Compiler warnings
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wformat=2 -Wnull-dereference)
+    # Prevent large stack frames that cause ___chkstk_ms issues on Windows
+    add_compile_options(-fno-stack-clash-protection -fno-stack-protector)
 endif()
 
 # Find dependencies
@@ -78,6 +80,7 @@ set(SERVER_SOURCES
     src/controllers/auth_controller.cpp
     src/controllers/product_controller.cpp
     src/controllers/order_controller.cpp
+    src/controllers/prescription_controller.cpp
     src/services/auth_service.cpp
     src/services/password_hasher.cpp
     src/services/product_service.cpp
@@ -87,8 +90,10 @@ set(SERVER_SOURCES
     src/services/batch_service.cpp
     src/services/inventory_service.cpp
     src/services/expiry_service.cpp
+    src/services/prescription_service.cpp
     src/repositories/csv_repository.cpp
     src/repositories/product_repository.cpp
+    src/repositories/order_repository.cpp
     src/repositories/sqlite_database.cpp
     src/repositories/sqlite_repositories.cpp
     src/models/user.cpp
@@ -99,6 +104,7 @@ set(SERVER_SOURCES
     src/security/jwt_handler.cpp
     src/security/rate_limiter.cpp
     src/security/structured_logger.cpp
+    src/security/argon2_hasher.cpp
 )
 
 add_executable(medifind-server ${SERVER_SOURCES})
@@ -125,6 +131,11 @@ endif()
 # Platform-specific libraries
 if(WIN32)
     target_link_libraries(medifind-server ws2_32 mswsock)
+    # Fix for ___chkstk_ms undefined reference on Windows (large stack allocations)
+    target_link_options(medifind-server PRIVATE -Wl,--stack,16777216)
+    set_target_properties(medifind-server PROPERTIES
+        LINK_FLAGS "-Wl,--stack,16777216"
+    )
 endif()
 
 # Test executable
@@ -137,18 +148,47 @@ set(TEST_SOURCES
     tests/test_services.cpp
     ../src/services/password_hasher.cpp
     ../src/services/inventory_service.cpp
+    ../src/services/auth_service.cpp
+    ../src/services/order_service.cpp
+    ../src/services/expiry_service.cpp
+    ../src/services/prescription_service.cpp
+    ../src/services/user_service.cpp
+    ../src/services/product_service.cpp
+    ../src/services/batch_service.cpp
+    ../src/services/medicine_service.cpp
     ../src/models/user.cpp
     ../src/models/product.cpp
+    ../src/repositories/sqlite_database.cpp
+    ../src/repositories/sqlite_repositories.cpp
+    ../src/dsa/hash_table.cpp
+    ../src/dsa/bst.cpp
+    ../src/dsa/min_heap.cpp
+    ../src/security/jwt_handler.cpp
+    ../src/security/rate_limiter.cpp
+    ../src/security/argon2_hasher.cpp
+    ../src/security/structured_logger.cpp
 )
 
 add_executable(medifind-tests ${TEST_SOURCES})
 target_link_libraries(medifind-tests
     ${OPENSSL_LIBRARIES}
     ${ARGON2_LIBRARIES}
+    ${SQLITE3_LIBRARIES}
     pthread
+    ${CMAKE_DL_LIBS}
 )
 if(ARGON2_LIBRARY_DIRS)
     target_link_directories(medifind-tests PRIVATE ${ARGON2_LIBRARY_DIRS})
+endif()
+if(SQLITE3_LIBRARY_DIR)
+    target_link_directories(medifind-tests PRIVATE ${SQLITE3_LIBRARY_DIR})
+endif()
+if(WIN32)
+    target_link_libraries(medifind-tests ws2_32 mswsock)
+    target_link_options(medifind-tests PRIVATE -Wl,--stack,16777216)
+    set_target_properties(medifind-tests PROPERTIES
+        LINK_FLAGS "-Wl,--stack,16777216"
+    )
 endif()
 
 enable_testing()

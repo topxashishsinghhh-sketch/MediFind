@@ -9,6 +9,8 @@
 #include <iomanip>
 #include <cstdlib>
 #include <cstdio>
+#include <fstream>
+#include <vector>
 
 #include "auth_service.h"
 #include "user_service.h"
@@ -35,6 +37,12 @@
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
+
+// Helper for C++17 string ends_with
+inline bool ends_with(const std::string& str, const std::string& suffix) {
+    if (str.length() < suffix.length()) return false;
+    return str.compare(str.length() - suffix.length(), suffix.length(), suffix) == 0;
+}
 
 void setupPrescriptionRoutes(MediFindApp& app, PrescriptionService& rxService);
 
@@ -411,15 +419,71 @@ int main() {
         return ok_response(body);
     });
 
-    // Root
-    CROW_ROUTE(app, "/").methods(crow::HTTPMethod::Get)([]() {
-        json body;
-        body["message"] = "MediFind Backend API";
-        body["version"] = "1.0.0";
-        return ok_response(body);
-    });
+    // Static file serving for frontend (SPA)
+    // API routes take precedence, everything else serves static files or index.html for SPA routing
+    auto serve_static = [](const crow::request& req, crow::response& res, const std::string& filepath) {
+        std::string fullpath = "static/" + filepath;
+        std::cout << "[static] Request: " << req.url << " -> " << fullpath << std::endl;
+        
+        // Debug: show current working directory
+        std::cout << "[static] CWD: " << fs::current_path().string() << std::endl;
+        std::cout << "[static] fullpath exists: " << (fs::exists(fullpath) ? "true" : "false") << std::endl;
+        
+        if (!fs::exists(fullpath)) {
+            // For SPA routing: if not an API call and not a file, serve index.html
+            if (filepath.find("api/") != 0 && filepath.find(".") == std::string::npos) {
+                fullpath = "static/index.html";
+                std::cout << "[static] Fallback to index.html: " << fullpath << " exists: " << (fs::exists(fullpath) ? "true" : "false") << std::endl;
+            } else {
+                res.code = 404;
+                res.write("Not found");
+                res.end();
+                return;
+            }
+        }
+        
+        if (fs::is_directory(fullpath)) {
+            fullpath += "/index.html";
+        }
+        
+        // Determine content type
+        std::string content_type = "text/plain";
+        if (ends_with(fullpath, ".html")) content_type = "text/html";
+        else if (ends_with(fullpath, ".js")) content_type = "application/javascript";
+        else if (ends_with(fullpath, ".css")) content_type = "text/css";
+        else if (ends_with(fullpath, ".png")) content_type = "image/png";
+        else if (ends_with(fullpath, ".jpg") || ends_with(fullpath, ".jpeg")) content_type = "image/jpeg";
+        else if (ends_with(fullpath, ".svg")) content_type = "image/svg+xml";
+        else if (ends_with(fullpath, ".ico")) content_type = "image/x-icon";
+        else if (ends_with(fullpath, ".json")) content_type = "application/json";
+        else if (ends_with(fullpath, ".woff")) content_type = "font/woff";
+        else if (ends_with(fullpath, ".woff2")) content_type = "font/woff2";
+        else if (ends_with(fullpath, ".ttf")) content_type = "font/ttf";
+        
+        std::ifstream file(fullpath, std::ios::binary);
+        if (!file) {
+            std::cout << "[static] Failed to open file: " << fullpath << std::endl;
+            res.code = 404;
+            res.write("File not found");
+            res.end();
+            return;
+        }
+        
+        file.seekg(0, std::ios::end);
+        size_t size = file.tellg();
+        file.seekg(0, std::ios::beg);
+        
+        std::string content(size, '\0');
+        file.read(&content[0], size);
+        std::cout << "[static] Serving " << fullpath << " (" << size << " bytes)" << std::endl;
+        
+        res.set_header("Content-Type", content_type);
+        res.set_header("Cache-Control", ends_with(fullpath, ".html") ? "no-cache" : "public, max-age=31536000");
+        res.write(content);
+        res.end();
+    };
 
-    // Delegate to existing route setup (which includes rate limiting internally)
+    // Delegate to existing route setup (which includes rate limiting internally) - API routes FIRST
     setupAuthRoutes(app, authService, userService);
 
     // Product routes
@@ -430,6 +494,18 @@ int main() {
 
     // Prescription routes
     setupPrescriptionRoutes(app, rxService);
+
+    // Catch-all route for static files and SPA routing (must be AFTER API routes)
+    // This is a catch-all that will be tried last
+    CROW_ROUTE(app, "/<path>")
+    .methods(crow::HTTPMethod::Get)([&serve_static](const crow::request& req, crow::response& res, std::string path) {
+        serve_static(req, res, path);
+    });
+    
+    // Root route - serve index.html
+    CROW_ROUTE(app, "/").methods(crow::HTTPMethod::Get)([&serve_static](const crow::request& req, crow::response& res) {
+        serve_static(req, res, "index.html");
+    });
 
     log.info("main", "MediFind backend starting", {
         {"address", "0.0.0.0"},

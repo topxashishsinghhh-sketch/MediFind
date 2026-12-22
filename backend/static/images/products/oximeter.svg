@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="320" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F1F5F9"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0F2438" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="320" height="240" rx="16" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <rect x="86" y="54" width="148" height="128" rx="22" fill="#0F2438"/>
+    <rect x="104" y="72" width="112" height="68" rx="8" fill="#020617" stroke="#334155"/>
+    <text x="122" y="102" fill="#5EEAD4" font-family="monospace" font-size="22" font-weight="700">98%</text>
+    <text x="178" y="102" fill="#94A3B8" font-family="monospace" font-size="11">SpO2</text>
+    <text x="122" y="128" fill="#F8FAFC" font-family="monospace" font-size="14" font-weight="700">PR 74 bpm</text>
+    <circle cx="160" cy="160" r="10" fill="#0D9488"/>
+  </g>
+</svg>

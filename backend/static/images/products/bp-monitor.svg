@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="320" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F1F5F9"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0F2438" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="320" height="240" rx="16" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <!-- Arm Cuff + Hose -->
+    <path d="M196 165c28 0 42-12 42-34V94" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+    <rect x="218" y="48" width="54" height="70" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+    <rect x="224" y="64" width="42" height="10" rx="3" fill="#0D9488"/>
+    <!-- Digital Monitor Body -->
+    <rect x="64" y="34" width="136" height="174" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+    <rect x="80" y="50" width="104" height="84" rx="6" fill="#0F2438"/>
+    <rect x="86" y="56" width="92" height="72" rx="4" fill="#CCFBF1"/>
+    <text x="94" y="79" fill="#0F2438" font-family="monospace" font-size="18" font-weight="700">120/80</text>
+    <text x="94" y="96" fill="#0F766E" font-family="monospace" font-size="10" font-weight="700">mmHg  SYS/DIA</text>
+    <text x="94" y="118" fill="#0F2438" font-family="monospace" font-size="12" font-weight="700">♥ 72 BPM</text>
+    <circle cx="132" cy="168" r="18" fill="#0D9488"/>
+    <text x="132" y="172" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="700">START</text>
+  </g>
+</svg>

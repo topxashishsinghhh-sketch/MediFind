@@ -334,3 +334,19 @@ export const prescriptionApi = {
   review: (rxId: number, status: 'approved' | 'rejected', decisionReason: string) =>
     api.post<{ message: string }>(`/prescriptions/${rxId}/review`, { status, decisionReason }),
 };
+
+export const addressApi = {
+  list: () => api.get<Address[]>(`/addresses`),
+  add: (data: Omit<Address, 'id' | 'customerId'>) => api.post<Address>(`/addresses`, data),
+  update: (id: number, data: Partial<Address>) => api.put<Address>(`/addresses/${id}`, data),
+  delete: (id: number) => api.delete(`/addresses/${id}`),
+  setDefault: (id: number) => api.post<Address>(`/addresses/${id}/default`, {}),
+};
+
+export const staffApi = {
+  getStats: () => api.get<{ totalOrders: number; totalRevenue: number; totalUsers: number; pendingPrescriptions: number }>(`/staff/stats`),
+  getOrders: () => api.get<Order[]>(`/staff/orders`),
+  updateOrderStatus: (orderId: number, status: string) => api.put<Order>(`/staff/orders/${orderId}/status`, { status }),
+  getInventoryAlerts: () => api.get<{ lowStock: Product[]; expiringSoon: Product[] }>(`/staff/inventory/alerts`),
+  getAuditLogs: () => api.get<any[]>(`/staff/audit-logs`),
+};
