@@ -1,5 +1,6 @@
 #include "security/argon2_hasher.h"
 #include <argon2.h>
+#include <openssl/rand.h>
 #include <random>
 #include <sstream>
 #include <iomanip>
@@ -8,11 +9,10 @@
 std::string Argon2Hasher::hash(const std::string& password) {
     // Generate cryptographically secure salt
     std::string salt(SALT_LENGTH, '\0');
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(salt.data()), SALT_LENGTH) != 1) {
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(salt.data()), static_cast<int>(SALT_LENGTH)) != 1) {
         throw std::runtime_error("Failed to generate random salt");
     }
 
-    std::string hash(HASH_LENGTH, '\0');
     char encoded[256];
 
     int result = argon2id_hash_encoded(
@@ -21,10 +21,8 @@ std::string Argon2Hasher::hash(const std::string& password) {
         PARALLELISM,
         password.data(), password.size(),
         salt.data(), salt.size(),
-        hash.data(), hash.size(),
-        encoded, sizeof(encoded),
-        Argon2_type::Argon2_id,
-        ARGON2_VERSION_NUMBER
+        HASH_LENGTH,
+        encoded, sizeof(encoded)
     );
 
     if (result != ARGON2_OK) {
@@ -39,7 +37,7 @@ bool Argon2Hasher::verify(const std::string& password, const std::string& stored
         return false;  // Not an Argon2 hash
     }
 
-    int result = argon2id_verify(stored.c_str(), password.data(), password.size(), Argon2_type::Argon2_id);
+    int result = argon2id_verify(stored.c_str(), password.data(), password.size());
     return result == ARGON2_OK;
 }
 

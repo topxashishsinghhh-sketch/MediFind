@@ -672,7 +672,7 @@ void PrescriptionRepository::bindInsert(sqlite3_stmt* stmt, const Prescription& 
     else sqlite3_bind_null(stmt, 3);
     sqlite3_bind_text(stmt, 4, item.filePath.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 5, item.status.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 6, item.reviewerId.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_int(stmt, 6, item.reviewerId);
     sqlite3_bind_text(stmt, 7, item.decisionReason.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 8, item.createdAt.c_str(), -1, SQLITE_STATIC);
     if (!item.reviewedAt.empty()) sqlite3_bind_text(stmt, 9, item.reviewedAt.c_str(), -1, SQLITE_STATIC);
@@ -685,7 +685,7 @@ void PrescriptionRepository::bindUpdate(sqlite3_stmt* stmt, const Prescription& 
     else sqlite3_bind_null(stmt, 2);
     sqlite3_bind_text(stmt, 3, item.filePath.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 4, item.status.c_str(), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 5, item.reviewerId.c_str(), -1, SQLITE_STATIC);
+    sqlite3_bind_int(stmt, 5, item.reviewerId);
     sqlite3_bind_text(stmt, 6, item.decisionReason.c_str(), -1, SQLITE_STATIC);
     sqlite3_bind_text(stmt, 7, item.createdAt.c_str(), -1, SQLITE_STATIC);
     if (!item.reviewedAt.empty()) sqlite3_bind_text(stmt, 8, item.reviewedAt.c_str(), -1, SQLITE_STATIC);
@@ -699,7 +699,7 @@ Prescription PrescriptionRepository::rowToEntity(sqlite3_stmt* stmt) const {
     p.orderId = sqlite3_column_type(stmt, 2) == SQLITE_NULL ? 0 : sqlite3_column_int(stmt, 2);
     p.filePath = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
     p.status = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
-    p.reviewerId = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+    p.reviewerId = sqlite3_column_int(stmt, 5);
     p.decisionReason = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
     p.createdAt = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 7));
     p.reviewedAt = sqlite3_column_type(stmt, 8) == SQLITE_NULL ? "" : reinterpret_cast<const char*>(sqlite3_column_text(stmt, 8));

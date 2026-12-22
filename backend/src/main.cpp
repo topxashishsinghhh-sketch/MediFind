@@ -8,6 +8,7 @@
 #include <sstream>
 #include <iomanip>
 #include <cstdlib>
+#include <cstdio>
 
 #include "auth_service.h"
 #include "user_service.h"
@@ -16,8 +17,10 @@
 #include "medicine_service.h"
 #include "batch_service.h"
 #include "inventory_service.h"
+#include "expiry_service.h"
 #include "repositories/product_repository.h"
 #include "repositories/order_repository.h"
+#include "repositories/repository_interfaces.h"
 #include "repositories/sqlite_database.h"
 #include "repositories/sqlite_repositories.h"
 #include "prescription_service.h"
@@ -28,6 +31,7 @@
 #include "security/security_headers.h"
 #include "security/request_logger.h"
 #include "security/structured_logger.h"
+#include "app_types.h"
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -126,11 +130,14 @@ inline crow::response too_many_requests(const std::string& message = "Rate limit
     return res;
 }
 
-void setupAuthRoutes(crow::SimpleApp& app, AuthService& authService, UserService& userService);
-void setupProductRoutes(crow::SimpleApp& app, ProductService& productService,
+void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& userService);
+void setupProductRoutes(MediFindApp& app, ProductService& productService,
                         MedicineService& medicineService, BatchService& batchService,
-                        InventoryService& inventoryService);
-void setupOrderRoutes(crow::SimpleApp& app, OrderService& orderService);
+                        InventoryService& inventoryService, ExpiryService& expiryService,
+                        IAuditRepository& auditRepo);
+void setupOrderRoutes(MediFindApp& app, OrderService& orderService,
+                      ProductService& productService, InventoryService& inventoryService,
+                      ExpiryService& expiryService, PrescriptionService& rxService);
 
 // Rate limiters - very high limits for testing
 RateLimiter authLoginLimiter(RateLimitConfig{10000, std::chrono::minutes(1), "auth:login:"});
@@ -312,6 +319,7 @@ void seedSampleData(ProductService& productService, BatchService& batchService) 
 }
 
 int main() {
+    std::fprintf(stderr, "DEBUG: main() entered\n");
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
 
@@ -356,6 +364,7 @@ int main() {
     MedicineService medicineService(productRepo);
     BatchService batchService(batchRepo);
     InventoryService inventoryService(productRepo, batchRepo);
+    ExpiryService expiryService(productRepo, batchRepo);
     OrderService orderService(orderRepo, itemRepo, batchRepo, productRepo, inventoryService);
     PrescriptionService rxService(prescriptionRepo, productRepo, inventoryService, &auditRepo);
     log.info("main", "Services initialized");
@@ -383,7 +392,7 @@ int main() {
     log.info("main", "Sample data seeded");
 
     // Simple crow app without middleware for now
-    crow::SimpleApp app;
+    MediFindApp app;
 
     // Health check
     CROW_ROUTE(app, "/api/health").methods(crow::HTTPMethod::Get)([]() {
@@ -414,10 +423,10 @@ int main() {
     setupAuthRoutes(app, authService, userService);
 
     // Product routes
-    setupProductRoutes(app, productService, medicineService, batchService, inventoryService);
+    setupProductRoutes(app, productService, medicineService, batchService, inventoryService, expiryService, auditRepo);
 
     // Order routes
-    setupOrderRoutes(app, orderService);
+    setupOrderRoutes(app, orderService, productService, inventoryService, expiryService, rxService);
 
     // Prescription routes
     setupPrescriptionRoutes(app, rxService);

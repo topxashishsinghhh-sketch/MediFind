@@ -1,4 +1,5 @@
 #include "crow.h"
+#include "app_types.h"
 #include "auth_service.h"
 #include "user_service.h"
 #include "security/rate_limiter.h"
@@ -91,7 +92,7 @@ static std::string getJsonString(const json& j, const std::string& key, const st
     return defaultVal;
 }
 
-void setupAuthRoutes(crow::SimpleApp& app, AuthService& authService, UserService& /*userService*/) {
+void setupAuthRoutes(MediFindApp& app, AuthService& authService, UserService& /*userService*/) {
 
     // POST /api/auth/register
     CROW_ROUTE(app, "/api/auth/register").methods(crow::HTTPMethod::Post)(

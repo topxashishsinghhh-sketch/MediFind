@@ -1,5 +1,8 @@
 #pragma once
 #include "csv_repository.h"
+#include "user.h"
+#include "product.h"
+#include "shared.h"
 #include <string>
 #include <memory>
 #include <mutex>

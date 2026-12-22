@@ -1,6 +1,6 @@
 #pragma once
 #include "user.h"
-#include "repositories/user_repository.h"
+#include "repositories/repository_interfaces.h"
 #include "password_hasher.h"
 #include "security/jwt_handler.h"
 #include <string>
@@ -19,7 +19,7 @@ struct AuthResult {
 
 class AuthService {
 private:
-    UserRepository& userRepo;
+    IUserRepository& userRepo;
     JWTHandler jwtHandler;
 
     // Token revocation list (JTI of revoked tokens)
@@ -32,7 +32,7 @@ private:
     void revokeToken(const std::string& jti);
 
 public:
-    explicit AuthService(UserRepository& repo, const JWTHandler& jwt);
+    explicit AuthService(IUserRepository& repo, const JWTHandler& jwt);
 
     // Register a new user
     AuthResult registerUser(const std::string& email, const std::string& password,

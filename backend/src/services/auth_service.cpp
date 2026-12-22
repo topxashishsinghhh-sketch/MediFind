@@ -5,7 +5,7 @@
 #include <iomanip>
 #include <iostream>
 
-AuthService::AuthService(UserRepository& repo, const JWTHandler& jwt)
+AuthService::AuthService(IUserRepository& repo, const JWTHandler& jwt)
     : userRepo(repo), jwtHandler(jwt) {}
 
 std::string AuthService::currentTimeIso() {
