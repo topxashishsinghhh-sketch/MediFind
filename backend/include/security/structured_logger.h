@@ -55,7 +55,7 @@ private:
 
 public:
     StructuredLogger(const std::string& service, LogLevel level = LogLevel::INFO,
-                     bool json = true, const std::string& filePath = "");
+                     bool jsonOutput = true, const std::string& filePath = "");
 
     ~StructuredLogger();
 

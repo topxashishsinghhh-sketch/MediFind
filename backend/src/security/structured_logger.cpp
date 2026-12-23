@@ -3,8 +3,8 @@
 #include <thread>
 #include <iostream>
 
-StructuredLogger::StructuredLogger(const std::string& service, LogLevel level, bool json, const std::string& filePath)
-    : minLevel(level), serviceName(service), jsonOutput(json), logFilePath(filePath) {
+StructuredLogger::StructuredLogger(const std::string& service, LogLevel level, bool jsonOutput, const std::string& filePath)
+    : minLevel(level), serviceName(service), jsonOutput(jsonOutput), logFilePath(filePath) {
     if (!filePath.empty()) {
         fileStream.open(filePath, std::ios::app);
     }
